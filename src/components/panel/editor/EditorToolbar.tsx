@@ -21,6 +21,7 @@ import { IconCalendar, IconClock, exifItems, videoFactItems } from './ExifIcons'
 import Text from '../../ui/Text';
 import ViewerZoom from '../ViewerZoom';
 import { JobsMenu } from '../library/JobsMenu';
+import OpenVideoEditorButton from '../../video/OpenVideoEditorButton';
 import { TextColors, TextVariants, TextWeights } from '../../../types/typography';
 import { useLibraryStore } from '../../../store/useLibraryStore';
 import { useSettingsStore } from '../../../store/useSettingsStore';
@@ -527,6 +528,7 @@ const EditorToolbar = memo(
           className={clsx('flex items-center justify-end gap-2 shrink-0 z-40', inProject && 'flex-1 basis-0 min-w-max')}
         >
           {inVideo && <JobsMenu compact />}
+          {!inProject && !isAndroid && <OpenVideoEditorButton />}
           {inProject && !isAndroid && (
             <div className="h-9 px-3 rounded-full bg-surface flex items-center">
               <ViewerZoom

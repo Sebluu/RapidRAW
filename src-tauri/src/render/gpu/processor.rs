@@ -252,6 +252,7 @@ pub struct GpuProcessor {
     context: GpuContext,
     pipelines: Arc<GpuPipelines>,
     blur_params_buffer: wgpu::Buffer,
+    studio_cache: std::sync::Mutex<Option<(u64, Arc<GpuImageEntry>)>>,
     light_cache: std::sync::Mutex<
         Option<(
             crate::effects::light::LightJob,
@@ -567,6 +568,7 @@ impl GpuProcessor {
             blur_params_buffer,
             light_cache: std::sync::Mutex::new(None),
             high_precision_tile: std::sync::Mutex::new(None),
+            studio_cache: std::sync::Mutex::new(None),
             tile_output_size: clamped_tile_size,
             adjustments_buffer,
             mask_cache: std::sync::Mutex::new(None),
@@ -1574,6 +1576,54 @@ impl GpuProcessor {
         created
     }
 
+    fn studio_image(
+        &self,
+        input: &GpuImageEntry,
+        adjustments: &AllAdjustments,
+    ) -> Result<Option<Arc<GpuImageEntry>>, String> {
+        let mut cache = self.studio_cache.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(params) =
+            crate::effects::studio::Params::new((input.width, input.height), &adjustments.global)
+        else {
+            *cache = None;
+            return Ok(None);
+        };
+        let key = params.key(input.id);
+        if let Some((cached_key, image)) = cache.as_ref()
+            && *cached_key == key
+        {
+            return Ok(Some(Arc::clone(image)));
+        }
+        *cache = None;
+        let output = crate::effects::studio::render(&self.context, &input.texture_view, &params)?;
+        let guided = self.build_guided_coeffs(
+            &output.view,
+            input.width,
+            input.height,
+            input.is_raw,
+            input.footage,
+            input.needs,
+        );
+        let image = Arc::new(GpuImageEntry {
+            id: NEXT_GPU_IMAGE_ID.fetch_add(1, Ordering::Relaxed),
+            texture: output.texture,
+            texture_view: output.view,
+            gf_coeffs_view: guided.coeffs,
+            tone_base_view: guided.tone_base,
+            haze_view: guided.haze,
+            airlight_view: guided.airlight,
+            is_raw: input.is_raw,
+            footage: input.footage,
+            needs: input.needs,
+            width: input.width,
+            height: input.height,
+            transform_key: input.transform_key,
+            source_identity: input.source_identity,
+        });
+        *cache = Some((key, Arc::clone(&image)));
+        Ok(Some(image))
+    }
+
     fn light_maps(
         &self,
         input: &GpuImageEntry,
@@ -1607,6 +1657,8 @@ impl GpuProcessor {
         if request.lut.is_none() {
             request.adjustments.global.has_lut = 0;
         }
+        let studio = self.studio_image(input, &request.adjustments)?;
+        let input = studio.as_deref().unwrap_or(input);
         let input_texture_view = &input.texture_view;
         let gf_coeffs_view = &input.gf_coeffs_view;
         let tone_base_view = &input.tone_base_view;

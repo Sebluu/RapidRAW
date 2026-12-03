@@ -76,10 +76,11 @@ pub enum Group {
     Flow,
     RangeMask,
     Stamps,
+    Studio,
 }
 
 impl Group {
-    const ALL: [Group; 12] = [
+    const ALL: [Group; 13] = [
         Group::Common,
         Group::Transform,
         Group::Relight,
@@ -92,6 +93,7 @@ impl Group {
         Group::Flow,
         Group::RangeMask,
         Group::Stamps,
+        Group::Studio,
     ];
 
     fn source(self) -> (&'static str, &'static [&'static str]) {
@@ -129,6 +131,18 @@ impl Group {
                     "lb_lin",
                     "lb_bloom",
                     "lb_final",
+                ],
+            ),
+            Group::Studio => (
+                include_str!("../../shaders/effect_studio.wgsl"),
+                &[
+                    "studio_normalize_down",
+                    "studio_normalize_range_h",
+                    "studio_normalize_range_v",
+                    "studio_normalize",
+                    "studio_feedback_pass",
+                    "studio_prism_pass",
+                    "studio_kaleidoscope_pass",
                 ],
             ),
             Group::Light => (

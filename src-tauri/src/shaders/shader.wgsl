@@ -46,6 +46,60 @@ struct MonochromeSettings {
     _pad3: f32,
 }
 
+struct KaleidoscopeGpu {
+    mode: u32,
+    axis: u32,
+    segments: u32,
+    grid: u32,
+    depth: u32,
+    polygon_sides: u32,
+    mirror_size: f32,
+    _pad2: u32,
+    center_x: f32,
+    center_y: f32,
+    rotation: f32,
+    zoom: f32,
+    twist: f32,
+    edge_blur: f32,
+    edge_vignette: f32,
+    edge_width: f32,
+    edge_color: vec4<f32>,
+}
+
+struct FractalFeedbackGpu {
+    enabled: u32,
+    iterations: u32,
+    scale: f32,
+    rotation: f32,
+    amount: f32,
+    decay: f32,
+    low: f32,
+    high: f32,
+    feather: f32,
+    blur: f32,
+    luminance_enabled: u32,
+    _pad1: f32,
+}
+struct PrismGpu {
+    enabled: u32,
+    mode: u32,
+    amount: f32,
+    separation: f32,
+    angle: f32,
+    refraction: f32,
+    low: f32,
+    high: f32,
+    feather: f32,
+    blur: f32,
+    luminance_enabled: u32,
+    _pad1: f32,
+}
+struct LocalNormalizeGpu {
+    enabled: u32,
+    amount: f32,
+    radius: f32,
+    smoothing: f32,
+}
 struct GlobalAdjustments {
     exposure: f32,
     brightness: f32,
@@ -137,6 +191,10 @@ struct GlobalAdjustments {
 
     monochrome: MonochromeSettings,
     frame_view: array<vec4<f32>, 2>,
+    kaleidoscope: KaleidoscopeGpu,
+    feedback: FractalFeedbackGpu,
+    prism: PrismGpu,
+    local_normalize: LocalNormalizeGpu,
 }
 
 struct MaskAdjustments {
