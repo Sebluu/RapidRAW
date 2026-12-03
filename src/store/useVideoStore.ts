@@ -1533,9 +1533,11 @@ export const createVideoProject = async (paths: Array<string>) => {
   }
 };
 
-export const createEmptyVideoProject = async (folder: string) => {
+export const createEmptyVideoProject = async (folder?: string) => {
   try {
-    await startNewProject(folder, createProject(i18n.t('video.project.untitled'), settingsFor(undefined)));
+    const current = claimOpen();
+    const home = folder ?? (await projectSaveFolder());
+    await startNew(home, createProject(i18n.t('video.project.untitled'), settingsFor(undefined)), current, !folder);
   } catch (err) {
     showError('video.toasts.openFailed', err, { retry: () => void createEmptyVideoProject(folder) });
   }

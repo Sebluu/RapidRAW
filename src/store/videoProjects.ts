@@ -9,6 +9,7 @@ import { PROJECT_EXTENSION } from '../types/video';
 import { revealPath } from '../components/video/mediaPool/media';
 import { useLibraryStore } from './useLibraryStore';
 import { useUIStore } from './useUIStore';
+import { debouncedSave, useEditorStore } from './useEditorStore';
 import {
   createEmptyVideoProject,
   createVideoProject,
@@ -17,6 +18,7 @@ import {
   openProjectFile,
   projectMedia,
   refreshRecentProjects,
+  returnToProject,
   videoUnavailable,
 } from './useVideoStore';
 
@@ -47,10 +49,15 @@ export const openProjectDialog = async () => {
   if (typeof selected === 'string') await openProjectFile(selected);
 };
 
-const selectedPaths = () =>
-  useUIStore.getState().activeView === 'library' || !isProjectSession()
+const selectedPaths = () => {
+  if (useUIStore.getState().activeView === 'editor' && !isProjectSession()) {
+    const image = useEditorStore.getState().selectedImage;
+    if (image) return [image.path];
+  }
+  return useUIStore.getState().activeView === 'library' || !isProjectSession()
     ? useLibraryStore.getState().multiSelectedPaths
     : [];
+};
 
 export const canCreateFrom = (paths: Array<string>) => projectMedia(paths).length > 0 || !!projectFolder();
 
@@ -59,10 +66,20 @@ export const newVideoProjectFrom = (paths: Array<string>) => {
   const media = projectMedia(paths);
   const folder = projectFolder();
   if (media.length > 0) void createVideoProject(media);
-  else if (folder) void createEmptyVideoProject(folder);
+  else void createEmptyVideoProject(folder ?? undefined);
 };
 
 export const newVideoProject = () => newVideoProjectFrom(selectedPaths());
+
+export const openVideoEditor = async () => {
+  if (videoUnavailable()) return;
+  if (isProjectSession()) {
+    returnToProject();
+    return;
+  }
+  await debouncedSave.flush();
+  newVideoProject();
+};
 
 const removeRecentProject = async (path: string) => {
   await invoke(Invokes.VideoRemoveRecentProject, { path }).catch(console.error);

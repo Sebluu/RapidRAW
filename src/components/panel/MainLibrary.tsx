@@ -44,6 +44,7 @@ import SettingsPanel from './SettingsPanel';
 
 import LibraryGrid from './library/LibraryGrid';
 import { JobsMenu } from './library/JobsMenu';
+import OpenVideoEditorButton from '../video/OpenVideoEditorButton';
 import { SearchInput, ViewOptionsDropdown } from './library/LibraryHeader';
 
 interface MainLibraryProps {
@@ -610,6 +611,7 @@ export default function MainLibrary(props: MainLibraryProps) {
                   sortOptions={translatedSortOptions}
                 />
                 <JobsMenu onNavigateToFolder={props.onNavigateToFolder} />
+                {!props.isAndroid && <OpenVideoEditorButton />}
                 {props.isAndroid && (
                   <Button
                     className="h-12 w-12 bg-accent text-button-text shadow-none p-0 flex items-center justify-center"
