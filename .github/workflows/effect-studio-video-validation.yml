@@ -45,8 +45,8 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config mesa-vulkan-drivers libvulkan1 libegl1 libgles2 libgl1-mesa-dri
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config libgphoto2-dev mesa-vulkan-drivers libvulkan1 libegl1 libgles2 libgl1-mesa-dri
       - run: cargo fmt -p RapidRAW --manifest-path src-tauri/Cargo.toml -- --check
-      - run: cargo check --locked --manifest-path src-tauri/Cargo.toml
+      - run: cargo check --locked --all-targets --all-features --manifest-path src-tauri/Cargo.toml
       - run: cargo test --locked --lib --manifest-path src-tauri/Cargo.toml studio_
       - run: cargo test --locked --lib --manifest-path src-tauri/Cargo.toml shaders_compile_on_gpu_backends -- --nocapture
