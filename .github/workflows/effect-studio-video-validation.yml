@@ -1,0 +1,52 @@
+name: Effect Studio video validation
+on:
+  push:
+    branches: [test/effect-studio-video-main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: effect-studio-video-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/test-effect-studio.mjs scripts/test-effect-studio-animation.mjs
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run i18n:runtime-check
+      - name: Check changed-file formatting
+        run: git diff --name-only -z 38903c114ae2f5fbea81e8a4a8b6b51919af3291 HEAD -- '*.ts' '*.tsx' '*.json' '*.mjs' '*.md' | xargs -0 -r npx prettier --check
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      XDG_RUNTIME_DIR: /tmp
+      EGL_PLATFORM: surfaceless
+      RAPIDRAW_SHADER_BACKENDS: vulkan gl
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          toolchain: stable
+          components: rustfmt
+          rustflags: ''
+          rust-src-dir: src-tauri
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev pkg-config mesa-vulkan-drivers libvulkan1 libegl1 libgles2 libgl1-mesa-dri
+      - run: cargo fmt -p RapidRAW --manifest-path src-tauri/Cargo.toml -- --check
+      - run: cargo check --locked --manifest-path src-tauri/Cargo.toml
+      - run: cargo test --locked --lib --manifest-path src-tauri/Cargo.toml studio_
+      - run: cargo test --locked --lib --manifest-path src-tauri/Cargo.toml shaders_compile_on_gpu_backends -- --nocapture
