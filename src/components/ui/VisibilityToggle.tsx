@@ -13,9 +13,12 @@ interface VisibilityToggleProps {
 
 export default function VisibilityToggle({ className, isVisible, onToggle, revealOnHover }: VisibilityToggleProps) {
   const { t } = useTranslation();
+  const label = isVisible ? t('ui.collapsibleSection.disableSection') : t('ui.collapsibleSection.enableSection');
 
   return (
     <button
+      type="button"
+      aria-label={label}
       className={clsx(
         'p-1 rounded-full text-text-secondary hover:bg-bg-primary transition-opacity duration-300',
         revealOnHover &&
@@ -27,7 +30,7 @@ export default function VisibilityToggle({ className, isVisible, onToggle, revea
         e.stopPropagation();
         onToggle();
       }}
-      data-tooltip={isVisible ? t('ui.collapsibleSection.disableSection') : t('ui.collapsibleSection.enableSection')}
+      data-tooltip={label}
     >
       {isVisible ? <Eye size={16} /> : <EyeOff size={16} />}
     </button>
