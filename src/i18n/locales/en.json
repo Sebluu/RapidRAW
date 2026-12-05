@@ -555,7 +555,8 @@
         "colorHarmonizer": "Color Harmonizer",
         "curves": "Curves",
         "details": "Details",
-        "effects": "Effects"
+        "effects": "Effects",
+        "effectStudio": "Effect Studio"
       },
       "title": "Adjustments",
       "tooltips": {
@@ -1111,7 +1112,9 @@
       "localNormalize": "Local Normalize · Experimental",
       "localNormalizeDesc": "Recover shadow detail and balance local brightness",
       "localNormalizeNote": "Balances local brightness while protecting highlights and color. Increase Amount for a stronger HDR look. Smoothness controls transitions between regions.",
-      "pipelineOrder": "Processing order: Local Normalize → Fractal Feedback → Prism → Kaleidoscope. Each module can be hidden separately.",
+      "pipelineOrder": "Effects run from top to bottom. Drag the handles to change their order.",
+      "reorder": "Reorder {{effect}}",
+      "reorderHint": "Drag to reorder, or use the up and down arrow keys.",
       "amount": "Amount",
       "iterations": "Echo layers",
       "scale": "Scale per echo",
@@ -1129,7 +1132,13 @@
       "blur": "Overlay blur",
       "radius": "Neighborhood radius",
       "smoothing": "Transition smoothness",
-      "luminanceBlendHint": "Off: transform the whole image. At 100% amount, the effect fully replaces its input."
+      "luminanceBlendHint": "Off: transform the whole image. At 100% amount, the effect fully replaces its input.",
+      "history": {
+        "add": "Add {{effect}}",
+        "remove": "Remove {{effect}}",
+        "toggle": "Toggle {{effect}}",
+        "reorder": "Reorder effects"
+      }
     },
     "switcher": {
       "tooltips": {

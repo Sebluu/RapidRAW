@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import OptionPicker from '../../../ui/OptionPicker';
+import Dropdown from '../../../ui/Dropdown';
 import Slider from '../../../ui/Slider';
 import { useEditorStore } from '../../../../store/useEditorStore';
 import {
@@ -42,21 +42,21 @@ export default function KaleidoscopeControls({ settings, onChange }: Props) {
   );
 
   return (
-    <div className="flex flex-col gap-3 px-3 pb-3 pt-1">
-      <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1.5" role="group" aria-label={l('pattern')}>
         <span className="text-sm font-medium text-text-secondary">{l('pattern')}</span>
-        <OptionPicker
-          ariaLabel={l('pattern')}
+        <Dropdown
+          triggerClassName="bg-bg-secondary"
           value={settings.mode}
           options={PATTERNS.map((mode) => ({ value: mode, label: l(mode) }))}
           onChange={(mode) => change('mode', mode)}
         />
       </div>
       {settings.mode === 'mirror' && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5" role="group" aria-label={l('axis')}>
           <span className="text-sm font-medium text-text-secondary">{l('axis')}</span>
-          <OptionPicker
-            ariaLabel={l('axis')}
+          <Dropdown
+            triggerClassName="bg-bg-secondary"
             value={settings.mirrorAxis}
             options={AXES.map((axis) => ({ value: axis, label: l(axis) }))}
             onChange={(axis) => change('mirrorAxis', axis)}
@@ -78,7 +78,7 @@ export default function KaleidoscopeControls({ settings, onChange }: Props) {
         {slider('rotation', l('rotation'), -180, 180, 1, '°')}
         {slider('zoom', l('zoom'), 0.25, 4, 0.05)}
       </div>
-      <div className="border-t border-border pt-3">
+      <div className="border-t border-bg-secondary pt-3">
         <button
           type="button"
           className="flex w-full items-center justify-between text-left text-sm font-medium text-text-secondary hover:text-text-primary"
@@ -96,7 +96,7 @@ export default function KaleidoscopeControls({ settings, onChange }: Props) {
           </div>
         )}
       </div>
-      <div className="border-t border-border pt-3">
+      <div className="border-t border-bg-secondary pt-3">
         <div className="mb-3 text-sm font-semibold text-text-primary">{l('segmentEdges')}</div>
         {slider('edgeBlur', l('lensSoftness'), 0, 100, 1, '%')}
         <div className="relative">
@@ -106,7 +106,7 @@ export default function KaleidoscopeControls({ settings, onChange }: Props) {
             aria-label={l('edgeColor')}
             title={l('edgeColor')}
             value={settings.edgeColor}
-            className="absolute right-16 top-0.5 h-5 w-6 cursor-pointer rounded border border-border bg-transparent p-0.5"
+            className="absolute right-16 top-0.5 h-5 w-6 cursor-pointer rounded-md bg-bg-secondary p-0.5"
             onChange={(event) => change('edgeColor', event.target.value)}
           />
         </div>

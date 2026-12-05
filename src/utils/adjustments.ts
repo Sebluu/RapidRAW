@@ -1178,6 +1178,7 @@ export const ADJUSTMENT_GROUPS: Record<string, AdjustmentGroup[]> = {
     },
   ],
   masks: [{ label: 'modals.copyPaste.groups.masks', keys: ['masks'] }],
+  effectStudio: [{ label: 'editor.effectStudio.title', keys: ['effectStudio'] }],
 };
 
 export const SPEED_EDIT_ADJUSTMENTS = [
@@ -1212,8 +1213,7 @@ export const DEFAULT_SPEED_EDIT_ADJUSTMENTS: string[] = [
 
 export const COPYABLE_ADJUSTMENT_KEYS: string[] = Object.values(ADJUSTMENT_GROUPS)
   .flat()
-  .flatMap((group) => group.keys)
-  .concat('effectStudio');
+  .flatMap((group) => group.keys);
 
 export const withNewGroupKeys = (included: Array<string>): Array<string> => {
   const chosen = new Set(included);

@@ -1,5 +1,5 @@
 {
-  "effectStudio": { "version": 1, "effects": [] },
+  "effectStudio": { "version": 2, "effects": [] },
   "activeTools": {},
   "aiDenoiseAmount": 100,
   "aiDenoiseDetail": 15,

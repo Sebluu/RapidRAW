@@ -14,6 +14,7 @@ pub struct Params {
     prism: PrismGpu,
     local_normalize: LocalNormalizeGpu,
     kaleidoscope: KaleidoscopeGpu,
+    order: [u32; 4],
 }
 
 impl Params {
@@ -27,6 +28,7 @@ impl Params {
             prism: adjustments.prism,
             local_normalize: adjustments.local_normalize,
             kaleidoscope: adjustments.kaleidoscope,
+            order: adjustments.studio_order,
         };
         params
             .stages()
@@ -36,7 +38,7 @@ impl Params {
     }
 
     fn stages(&self) -> [(&'static str, bool); 4] {
-        [
+        let stages = [
             (
                 "studio_normalize",
                 self.local_normalize.enabled == 1 && self.local_normalize.amount > 0.0,
@@ -50,7 +52,17 @@ impl Params {
                 self.prism.enabled == 1 && self.prism.amount > 0.0,
             ),
             ("studio_kaleidoscope_pass", self.kaleidoscope.mode != 0),
-        ]
+        ];
+        // The array index is the effect's stable built-in stage ID. Sorting a
+        // plan leaves shader bindings independent of the selected stack order.
+        let mut indices = [0, 1, 2, 3];
+        indices.sort_by_key(|index| {
+            self.order
+                .iter()
+                .position(|id| id == index)
+                .unwrap_or(4 + *index as usize)
+        });
+        indices.map(|index| stages[index as usize])
     }
 
     pub fn key(&self, source_id: u64) -> u64 {
@@ -185,5 +197,59 @@ mod tests {
         adjustments.prism.angle = 1.0;
         let after = Params::new((1920, 1080), &adjustments).unwrap();
         assert_ne!(before.key(1), after.key(1));
+    }
+
+    #[test]
+    fn studio_runs_each_permutation_in_stack_order_and_invalidates_the_cache() {
+        let mut adjustments = GlobalAdjustments::default();
+        adjustments.local_normalize.enabled = 1;
+        adjustments.local_normalize.amount = 0.5;
+        adjustments.feedback.enabled = 1;
+        adjustments.feedback.amount = 1.0;
+        adjustments.prism.enabled = 1;
+        adjustments.prism.amount = 1.0;
+        adjustments.kaleidoscope.mode = 1;
+        adjustments.studio_order = [0, 1, 2, 3];
+        let original = Params::new((16, 16), &adjustments).unwrap();
+        let entries = original.stages().map(|(entry, _)| entry);
+        let mut keys = std::collections::HashSet::new();
+        for a in 0..4 {
+            for b in 0..4 {
+                for c in 0..4 {
+                    for d in 0..4 {
+                        let order = [a, b, c, d];
+                        if order
+                            .iter()
+                            .enumerate()
+                            .any(|(i, value)| order[..i].contains(value))
+                        {
+                            continue;
+                        }
+                        adjustments.studio_order = order;
+                        let params = Params::new((16, 16), &adjustments).unwrap();
+                        assert_eq!(
+                            params.stages().map(|(entry, _)| entry),
+                            order.map(|id| entries[id as usize])
+                        );
+                        assert!(params.stages().iter().all(|(_, active)| *active));
+                        assert!(keys.insert(params.key(1)));
+                    }
+                }
+            }
+        }
+        assert_eq!(keys.len(), 24);
+        adjustments.studio_order = [3, 2, 1, 0];
+        adjustments.prism.enabled = 0;
+        adjustments.feedback.amount = 0.0;
+        let bypassed = Params::new((16, 16), &adjustments).unwrap();
+        assert_eq!(
+            bypassed
+                .stages()
+                .into_iter()
+                .filter(|(_, active)| *active)
+                .map(|(entry, _)| entry)
+                .collect::<Vec<_>>(),
+            vec![entries[3], entries[0]]
+        );
     }
 }

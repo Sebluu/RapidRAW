@@ -225,6 +225,42 @@ pub struct LocalNormalizeGpu {
     pub smoothing: f32,
 }
 
+pub const STUDIO_EFFECT_TYPES: [&str; 4] =
+    ["localNormalize", "fractalFeedback", "prism", "kaleidoscope"];
+
+fn parse_studio_order(value: &Value) -> [u32; 4] {
+    let default = [0, 1, 2, 3];
+    let studio = &value["effectStudio"];
+    // Older sidecars stored insertion order but rendered in a fixed order.
+    if studio["version"].as_u64() != Some(2) {
+        return default;
+    }
+    let Some(effects) = studio["effects"].as_array() else {
+        return default;
+    };
+    let mut order = [u32::MAX; 4];
+    let mut count = 0;
+    for effect in effects {
+        let Some(index) = STUDIO_EFFECT_TYPES
+            .iter()
+            .position(|kind| Some(*kind) == effect["type"].as_str())
+        else {
+            continue;
+        };
+        if !order.contains(&(index as u32)) {
+            order[count] = index as u32;
+            count += 1;
+        }
+    }
+    for index in default {
+        if !order.contains(&index) {
+            order[count] = index;
+            count += 1;
+        }
+    }
+    order
+}
+
 fn studio_settings<'a>(value: &'a Value, kind: &str) -> Option<&'a Value> {
     value
         .get("effectStudio")?
@@ -419,6 +455,7 @@ pub struct GlobalAdjustments {
     pub feedback: FractalFeedbackGpu,
     pub prism: PrismGpu,
     pub local_normalize: LocalNormalizeGpu,
+    pub studio_order: [u32; 4],
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, Pod, Zeroable, Default)]
@@ -1170,6 +1207,7 @@ fn get_global_adjustments_from_json(
         frame_view: [[0.0; 4]; 2],
         kaleidoscope: parse_kaleidoscope(js_adjustments),
         feedback: parse_fractal_feedback(js_adjustments),
+        studio_order: parse_studio_order(js_adjustments),
         prism: parse_prism(js_adjustments),
         local_normalize: parse_local_normalize(js_adjustments),
     }
@@ -1396,6 +1434,21 @@ pub fn get_all_adjustments_from_json(
 mod studio_animation_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn studio_order_preserves_legacy_rendering_and_validates_new_stacks() {
+        let mut value = json!({"effectStudio": {"version": 1, "effects": [
+            {"type": "kaleidoscope"}, {"type": "prism", "visible": false},
+            {"type": "unsupported"}, null, {"type": "kaleidoscope"}
+        ]}});
+        assert_eq!(parse_studio_order(&value), [0, 1, 2, 3]);
+        value["effectStudio"]["version"] = json!(2);
+        assert_eq!(parse_studio_order(&value), [3, 2, 0, 1]);
+        assert_eq!(
+            parse_studio_order(&json!({"effectStudio": {"version": 2}})),
+            [0, 1, 2, 3]
+        );
+    }
 
     #[test]
     fn studio_counts_round_interpolated_keyframe_values() {

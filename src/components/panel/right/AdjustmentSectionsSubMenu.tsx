@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { DragControls, Reorder, useDragControls } from 'framer-motion';
 import { ChevronDown, Eye, EyeOff, GripVertical, RotateCcw } from 'lucide-react';
 import clsx from 'clsx';
@@ -7,6 +7,7 @@ import type { ParseKeys } from 'i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { AdjustmentLayout } from '../../../types/settings';
 import { useSettingsStore } from '../../../store/useSettingsStore';
+import { useReorderableList } from '../../../hooks/useReorderableList';
 import {
   ADJUSTMENT_SECTIONS,
   ADJUSTMENT_TOOLS_BY_ID,
@@ -53,29 +54,6 @@ interface SectionRowProps {
 }
 
 const toggleId = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);
-
-function useReorderableList(savedOrder: string[], onCommit: (order: string[]) => void) {
-  const [order, setOrder] = useState(savedOrder);
-  const orderRef = useRef(savedOrder);
-
-  useEffect(() => {
-    setOrder(savedOrder);
-    orderRef.current = savedOrder;
-  }, [savedOrder]);
-
-  const handleReorder = (newOrder: string[]) => {
-    orderRef.current = newOrder;
-    setOrder(newOrder);
-  };
-
-  const handleDragEnd = () => {
-    if (orderRef.current.join() !== savedOrder.join()) {
-      onCommit(orderRef.current);
-    }
-  };
-
-  return { handleDragEnd, handleReorder, order };
-}
 
 function DragHandle({ dragControls, isMuted, label }: DragHandleProps) {
   return (

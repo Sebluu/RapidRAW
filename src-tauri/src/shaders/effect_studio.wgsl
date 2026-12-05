@@ -59,6 +59,7 @@ struct Params {
     prism: PrismGpu,
     local_normalize: LocalNormalizeGpu,
     kaleidoscope: KaleidoscopeGpu,
+    order: vec4<u32>,
 }
 @group(0) @binding(7) var<uniform> params: Params;
 
