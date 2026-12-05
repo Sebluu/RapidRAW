@@ -16,6 +16,7 @@ interface CollapsibleSectionProps {
   onToggle(): void;
   onToggleVisibility?(): void;
   title: string;
+  visibilityOnHover?: boolean;
 }
 
 export default function CollapsibleSection({
@@ -28,6 +29,7 @@ export default function CollapsibleSection({
   onToggle,
   onToggleVisibility = () => {},
   title,
+  visibilityOnHover = true,
 }: CollapsibleSectionProps) {
   const { contentRef, wrapperRef } = useCollapsibleHeight(isOpen);
   const [isHovering, setIsHovering] = useState(false);
@@ -67,7 +69,9 @@ export default function CollapsibleSection({
               <VisibilityToggle
                 className={clsx(
                   'z-10',
-                  isHovering || !isContentVisible ? 'opacity-100' : 'opacity-0 pointer-events-none',
+                  !visibilityOnHover || isHovering || !isContentVisible
+                    ? 'opacity-100'
+                    : 'opacity-0 pointer-events-none',
                 )}
                 isVisible={isContentVisible}
                 onToggle={onToggleVisibility}

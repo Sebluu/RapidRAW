@@ -8,8 +8,10 @@ visibility toggles, history and nondestructive adjustment storage.
 
 A fresh image has an empty effect stack and is unchanged. Use the plus beside an
 effect name to add it. The module opens enabled with useful settings, so adding
-it immediately shows its result. The eye beside the title bypasses processing
-while retaining the settings. The trash button removes the instance.
+it immediately shows its result. An open eye beside the title means the effect
+is enabled; a crossed-out eye means it is bypassed. Studio keeps this state
+indicator visible without hovering. Clicking it bypasses processing while
+retaining the settings. The trash button removes the instance.
 
 Existing saved amounts and visibility are preserved. Removing and re-adding a
 module creates a new instance ID, so a previous instance's animation cannot
@@ -100,6 +102,23 @@ white, and bounds gain to four stops in either direction. Strong settings can
 still reveal noise or halos and cannot reconstruct clipped or absent detail.
 
 ## Validation
+
+When updating an existing local test checkout, stop the running app and update
+the local branch before rebuilding. `git fetch` downloads remote changes but
+does not advance an existing local branch; switching back to it is not an update.
+
+```bash
+git fetch origin
+git switch test/harmonizer-effect-studio-video
+git pull --ff-only origin test/harmonizer-effect-studio-video
+npm ci
+npm start
+```
+
+The fast-forward update stops if the checkout has diverged, preserving local work.
+For UI review, verify an empty stack, enabled additions, both eye states, removal,
+pointer and keyboard sorting, a saved/reopened stack and community navigation at
+normal panel widths. In video mode, also check an animated clip after reordering.
 
 ```bash
 node --test scripts/test-effect-studio.mjs scripts/test-effect-studio-animation.mjs
