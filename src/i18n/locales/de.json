@@ -518,7 +518,8 @@
         "color": "Farbe",
         "curves": "Kurven",
         "details": "Details",
-        "effects": "Effekte"
+        "effects": "Effekte",
+        "effectStudio": "Effect Studio"
       },
       "title": "Anpassungen",
       "tooltips": {
@@ -1074,7 +1075,9 @@
       "localNormalize": "Local Normalize · Experimentell",
       "localNormalizeDesc": "Schattenzeichnung hervorholen und Helligkeit lokal ausgleichen",
       "localNormalizeNote": "Gleicht die Helligkeit lokal aus und schützt dabei Lichter und Farben. Mehr Stärke erzeugt einen kräftigeren HDR-Look. Die Glättung steuert Übergänge zwischen Bildbereichen.",
-      "pipelineOrder": "Reihenfolge: Local Normalize → Fractal Feedback → Prism → Kaleidoskop. Jedes Modul ist separat abschaltbar.",
+      "pipelineOrder": "Effekte wirken von oben nach unten. Verschiebe sie an den Griffen, um die Reihenfolge zu ändern.",
+      "reorder": "{{effect}} verschieben",
+      "reorderHint": "Zum Sortieren ziehen oder die Pfeiltasten nach oben und unten verwenden.",
       "amount": "Stärke",
       "iterations": "Echo-Ebenen",
       "scale": "Skalierung je Echo",
@@ -1092,7 +1095,13 @@
       "blur": "Überlagerungsunschärfe",
       "radius": "Umgebungsradius",
       "smoothing": "Übergangsglättung",
-      "luminanceBlendHint": "Aus: das ganze Bild bearbeiten. Bei 100 % Stärke ersetzt der Effekt sein Eingangsbild vollständig."
+      "luminanceBlendHint": "Aus: das ganze Bild bearbeiten. Bei 100 % Stärke ersetzt der Effekt sein Eingangsbild vollständig.",
+      "history": {
+        "add": "{{effect}} hinzufügen",
+        "remove": "{{effect}} entfernen",
+        "toggle": "{{effect}} umschalten",
+        "reorder": "Effekte umsortieren"
+      }
     },
     "switcher": {
       "tooltips": {

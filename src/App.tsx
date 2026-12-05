@@ -916,7 +916,7 @@ function App() {
           return (
             <LookPanelFrame>
               <Suspense fallback={null}>
-                <PrismStudioPanel />
+                <PrismStudioPanel onNavigateToCommunity={() => setUI({ activeView: 'community' })} />
               </Suspense>
             </LookPanelFrame>
           );

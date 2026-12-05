@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import Slider from '../../../ui/Slider';
 import Switch from '../../../ui/Switch';
-import OptionPicker from '../../../ui/OptionPicker';
+import Dropdown from '../../../ui/Dropdown';
 import { useEditorStore } from '../../../../store/useEditorStore';
 import {
   DEFAULT_FEEDBACK,
@@ -83,13 +83,13 @@ export default function CreativeEffectControls({ effect, onChange }: Props) {
 
   const fields = effect.type === 'fractalFeedback' ? FEEDBACK : effect.type === 'prism' ? PRISM : LOCAL;
   return (
-    <div className="flex flex-col gap-3 px-3 pb-3 pt-1">
+    <div className="flex flex-col gap-3">
       {effect.type === 'localNormalize' && <p className="text-xs text-text-secondary">{l('localNormalizeNote')}</p>}
       {effect.type === 'prism' && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1.5" role="group" aria-label={l('prismMode')}>
           <span className="text-sm font-medium text-text-secondary">{l('prismMode')}</span>
-          <OptionPicker
-            ariaLabel={l('prismMode')}
+          <Dropdown
+            triggerClassName="bg-bg-secondary"
             value={effect.settings.mode}
             options={(['dispersion', 'refraction'] as const).map((mode) => ({ value: mode, label: l(mode) }))}
             onChange={(mode) => update('mode', mode)}
@@ -104,7 +104,7 @@ export default function CreativeEffectControls({ effect, onChange }: Props) {
           .map(slider)}
       </div>
       {effect.type !== 'localNormalize' && (
-        <div className="border-t border-border pt-3">
+        <div className="border-t border-bg-secondary pt-3">
           <Switch
             id={`studio-luminance-${effect.id}`}
             label={l('luminanceBlend')}

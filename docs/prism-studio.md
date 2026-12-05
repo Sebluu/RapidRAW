@@ -1,149 +1,119 @@
 # Effect Studio
 
+Effect Studio is a separate workspace for creative image effects in the photo
+and video editors. It uses RapidRAW's panel header, collapsible sections, sliders,
+visibility toggles, history and nondestructive adjustment storage.
+
+## Add, bypass and remove effects
+
+A fresh image has an empty effect stack and is unchanged. Use the plus beside an
+effect name to add it. The module opens enabled with useful settings, so adding
+it immediately shows its result. The eye beside the title bypasses processing
+while retaining the settings. The trash button removes the instance.
+
+Existing saved amounts and visibility are preserved. Removing and re-adding a
+module creates a new instance ID, so a previous instance's animation cannot
+attach to the new one. One instance of each built-in type is currently supported.
+
+Added effects run **from top to bottom** in the panel. Drag a module's grip to
+change the processing order; a focused grip also accepts the up/down arrow keys.
+Releasing a drag creates one undoable edit. New modules append to the stack.
+Order is part of the saved adjustments, project and preset, while keyframes stay
+attached to their instance IDs. Version 1 sidecars migrate from their previous
+fixed processing order without changing their result.
+
+Available modules:
+
+1. **Local Normalize · Experimental:** recover local shadow detail and balance
+   brightness; new instances start at 50% amount.
+2. **Fractal Feedback:** blend progressively scaled and rotated copies of the
+   current input, with decay, strength and blur. This is spatial feedback rather
+   than a history of previous video frames.
+3. **Prism & Light:** RGB dispersion or geometric refraction, with direction,
+   separation, strength and blur.
+4. **Kaleidoscope:** radial, mirror, grid, spiral, fractal and geometric patterns,
+   source position, zoom, rotation and segment-edge treatments.
+
+Feedback and Prism start at 100% strength with luminance limiting off. Lower
+strength blends with the input to that stage. Enable luminance limiting to use
+the low/high range and feathering; disabling it retains the saved window. Legacy
+effects without this switch keep their previous luminance-limited behavior.
+
 ## Animated photos and video
 
-The current integration targets upstream `main` (`38903c1`). Open the video editor
-with the clapperboard button in the library or photo toolbar. From a photo, the
-current image becomes a still clip; extend or shorten it on the timeline. With no
-media selected, the button opens an empty project so images can be added later.
+The clapperboard button in the library or photo toolbar opens the video editor.
+From a photo, the current image becomes a still clip whose duration can be
+extended or shortened. With no selection, an empty project accepts media later.
 
-Effect Studio is available in both workspaces. In a video project, select a clip
-or adjustment layer, add an effect, enable its eye and expand its controls. The
-numeric sliders use the existing keyframe controls, easing and recording mode.
-For example, set Kaleidoscope Rotation to 0° at the start and 90° later, or animate
-Prism Separation and Fractal Feedback Scale. Modes, colors, visibility and effect
-creation/removal remain static; numeric settings can be animated independently.
+In a video project, select a clip or adjustment layer, add an effect and expand
+its controls. Numeric sliders use the existing keyframe controls, easing and
+recording mode. For example, animate Kaleidoscope Rotation from 0° to 90°, Prism
+Separation or Feedback Scale. Integer settings round interpolated values; modes,
+colors, visibility and adding/removing modules remain static.
 
-Animation channels refer to each effect's stable ID. Preview and export evaluate
-the same channels, and project saving preserves them. Integer settings such as
-segment counts and echo layers round interpolated values to the nearest integer.
-The render cache includes source identity and evaluated effect parameters, so a
-changing keyframe invalidates the processed source while unchanged frames reuse it.
+Animation channels use stable per-instance IDs. Saving a project preserves them,
+and the existing preview and export paths evaluate the same channels.
 
-Run the animation checks with:
+## Presets and future extensions
 
-```bash
-node --test scripts/test-effect-studio-animation.mjs
-```
+Effect Studio is an explicit group in copy/paste settings and is included in
+tool/style preset data. Effect presets can be imported, exported and shared
+through the existing Community Presets workflow. The community button in the
+Studio header opens that catalog. A receiving version must implement the effect
+types used by the preset.
 
-These cover recording, interpolation, project JSON round trips, effect identity
-after reordering/removal and still-image clip duration. Manual testing of this
-integration in the native video editor remains necessary.
+External effect implementations and a future node editor need a versioned
+renderer contract. See the [extension design assessment](effect-studio-extension-design.md).
 
-The creative-effects workspace is separate from Adjustments → Effects. It reuses
-RapidRAW's sliders, picker, eye toggles, history and nondestructive metadata.
-Controls load on demand. Opening the workspace does not enable an effect.
+## Rendering and performance
 
-## Branches
+The four modules use half-float GPU source passes before standard adjustments.
+Each pass reads the previous pass's output. The renderer retains ownership of
+textures through its existing compute encoder and texture pool. Alpha is
+preserved. Pixel radii and separation scale from a 1080px short-side reference.
+Both luminance weights and chosen edge colors use the current working space.
 
-- `feature/prism-studio`: original development before the v1.6.9 port.
-- `test/effect-studio-v1.7.0`: isolated Effect Studio port and fixes.
-- `test/combined-v1.7.0`: current combined test with Color Harmonizer and Curves.
-- `test/combined-v1.6.9-staging`: earlier combined port.
-- `test/harmonizer-and-curves`: older integration, before v1.6.9.
-
-The base is the fixed **v1.7.0** release (`00379017`). Later main changes do
-not silently change this test baseline. Contribution PR branches stay separate.
-The v1.6.9 branches are retained for comparison.
-
-## Effects
-
-- **Kaleidoscope:** radial, mirrored grid, geometric mirrors (3–12 sides),
-  horizontal/vertical/four-way/diagonal mirrors, spiral and bounded recursion.
-  Source position is independent of the centered symmetry pivot. Mirror size,
-  zoom, rotation, edge softness and colored edge vignette remain editable.
-  Old triangle settings migrate to three-sided geometric mirrors.
-- **Fractal Feedback:** 1–7 progressively scaled and rotated image echoes,
-  with decay, strength and optional blur. These are transformed copies of the
-  input to this stage, not previous frames of a temporal feedback simulation.
-- **Prism & Light:** RGB dispersion or geometric refraction, direction,
-  separation, strength and optional blur.
-- **Local Normalize · Experimental:** locally balances brightness and contrast to
-  reveal shadow detail while protecting highlights and linear RGB ratios.
-  It replaces the previous nine-sample normalization toward middle gray.
-
-One instance of each type is supported. Effects can be independently hidden,
-removed and saved; their order is fixed rather than freely reorderable.
-
-## Whole image or luminance window
-
-New Feedback and Prism effects start with **Limit by luminance off** and 100%
-strength. They replace their input with the transformed image. Lower strength
-blends that result with the input to the stage.
-
-Enable **Limit by luminance** to restrict either effect to its low/high range,
-with feathering. Switching it off retains the window settings. Blur remains
-available in both modes. A full 0–100% window includes scene-linear highlights
-above 1.0. Luminance is evaluated on each stage's input RGB; nonlinear source
-formats and linear RAW sources can produce different threshold behavior.
-
-Saved effects without the new switch retain luminance masking and their saved
-strength. Stacking at high strengths now differs intentionally: Prism processes
-Feedback's result instead of replacing it with samples from the original photo.
-
-## GPU pipeline and performance
-
-**Local Normalize → Fractal Feedback → Prism → Kaleidoscope → standard Adjustments
-(including Color Harmonizer)**.
-
-All four effects use separate half-float GPU passes through RapidRAW's
-existing compute encoder and texture pool. Each pass samples the previous pass's
-output. Sampling cost therefore adds across effects instead of multiplying.
-Alpha is preserved. Pixel radii and prism separation scale with the shorter
-image side (1080px reference), matching preview and export composition.
+Hidden effects and zero-strength stages bypass processing. Controls load when
+expanded. A single cached result includes source identity and evaluated effect
+parameters; keyframe changes invalidate it, while ordinary adjustment edits reuse
+it. Neighborhood maps are rebuilt from the processed source, so subsequent tone,
+detail and masking tools see consistent input. Active stages consume intermediate
+GPU memory, especially for large exports. The cache key also includes processing
+order. Source denoising and motion blur retain their upstream positions before
+the Studio passes.
 
 ### Local Normalize
 
 The reference is G'MIC's [waterfall example](https://gmic.eu/gallery/filtering.html)
-(`normalize_local 8,10`) and its
-[local normalization command](https://gmic.eu/reference/normalize_local.html),
-by David Tschumperlé. This is a separate GPU implementation of the local-range
-approach, not a pixel-identical G'MIC port.
+and [local normalization command](https://gmic.eu/reference/normalize_local.html),
+by David Tschumperlé. This is a separate GPU implementation, not a pixel-identical
+port.
 
-The filter computes perceptual luminance from linear RGB, using the source's
-RAW/sRGB encoding. Separable minimum/maximum filters estimate the neighborhood
-range; smoothed bounds and a local average determine a contrast stretch without
-forcing regions toward a fixed brightness. The statistics map is limited to a
-1024px long side, then sampled smoothly when correcting the original pixels.
-Two repeated box blurs approximate Gaussian smoothing using the existing GPU
-encoder and texture pool. Full-resolution detail is retained in the source.
+Separable minimum/maximum filters estimate the perceptual-luminance neighborhood
+range. Smoothed bounds and a local average guide the contrast stretch. Statistics
+are computed on a map limited to a 1024px long side, while correction retains the
+full-resolution source. Existing pooled box blurs smooth the maps.
 
-- **Amount** blends the local correction; new effects start at 50%. Try 70–100%
-  for a stronger HDR-like look. Zero strength and hidden effects bypass the stage.
-- **Neighborhood radius** sets the detail scale, in pixels at a 1080px short side.
-- **Transition smoothness** controls spatial smoothing of the local bounds and
-  average. It no longer acts as an extra strength reduction.
-
-Low-contrast areas fade out of normalization to avoid stretching quantization
-noise. Flat fields retain their exposure. Highlight correction fades toward
-white; linear gain is bounded to four stops in either direction and cannot push
-an in-gamut channel beyond white. Black and scene-linear luminance above white
-are retained, including HDR values for RapidRAW's subsequent tone mapper.
-The correction cannot reconstruct clipped channels or details absent from the
-source, and stronger settings can still reveal noise or halos. Existing saved
-slider values remain valid, but intentionally render with the new algorithm.
-
-Only visible, nonzero effects run. Their pipelines are lazy and excluded from
-startup warming. Disabled studio effects allocate no studio textures or guided
-maps. A single cached result is keyed by source identity and effect uniforms;
-ordinary adjustment changes reuse it. Furka's guided coefficients, tone-base, haze and airlight maps are rebuilt from the
-processed source when the studio changes. Disabling all four clears the cached
-entry. Active effects require intermediate GPU memory, especially for large
-exports; the shared texture pool retains memory under its existing limits.
-
-Kaleidoscope now transforms the source in a cached GPU stage before Furka builds
-its neighborhood maps. Noise reduction, sharpening and tone tools therefore see
-the transformed image; masks remain in output image coordinates. Geometry no
-longer remaps only the main shader's center pixel. The colored edge vignette is
-part of this source stage and follows subsequent tone and color adjustments.
+Flat fields, black and scene-linear highlights above white are retained. The
+correction preserves linear RGB ratios, fades in low-contrast areas and toward
+white, and bounds gain to four stops in either direction. Strong settings can
+still reveal noise or halos and cannot reconstruct clipped or absent detail.
 
 ## Validation
 
-Run the combined workflow for build, regression checks, state persistence,
-Rust compilation, WGSL validation and GPU behavior tests. See
-[v1.7-testing.md](v1.7-testing.md) for reproducible local tests.
+```bash
+node --test scripts/test-effect-studio.mjs scripts/test-effect-studio-animation.mjs
+npm run typecheck
+npm run build
+npm run i18n:runtime-check
+cargo fmt -p RapidRAW --manifest-path src-tauri/Cargo.toml -- --check
+cargo check --locked --manifest-path src-tauri/Cargo.toml
+cargo test --locked --lib --manifest-path src-tauri/Cargo.toml studio_
+cargo test --locked --lib --manifest-path src-tauri/Cargo.toml shaders_compile_on_gpu_backends -- --nocapture
+```
 
-Manual review still needs the real editor: toggles, each geometry mode, undo/redo,
-image switches, saved sidecars, masks, original comparison, zoomed preview and
-8/16-bit exports. Pay particular attention to high-resolution RAWs on Intel Iris
-Xe and to compositions with multiple enabled effects.
+Behavior checks cover empty/enabled/bypassed states, legacy sidecars, instance
+identity, order migration and permutations, recording, interpolation, project JSON,
+copyable preset data and still-clip duration. Native review should also cover
+undo/redo, image switches, masks, original comparison, zoomed preview and 8/16-bit
+exports, including high-resolution RAWs and compositions with several effects.

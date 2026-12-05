@@ -58,11 +58,17 @@ export type StudioEffect =
   | { id: string; type: 'prism'; version: 1; visible: boolean; settings: PrismSettings }
   | { id: string; type: 'localNormalize'; version: 1; visible: boolean; settings: LocalNormalizeSettings };
 export type StudioEffectType = StudioEffect['type'];
+export const STUDIO_EFFECT_TYPES: readonly StudioEffectType[] = [
+  'localNormalize',
+  'fractalFeedback',
+  'prism',
+  'kaleidoscope',
+];
 export interface EffectStudioState {
-  version: 1;
+  version: 2;
   effects: StudioEffect[];
 }
-export const EMPTY_EFFECT_STUDIO: EffectStudioState = { version: 1, effects: [] };
+export const EMPTY_EFFECT_STUDIO: EffectStudioState = { version: 2, effects: [] };
 export const DEFAULT_KALEIDOSCOPE: KaleidoscopeSettings = {
   mode: 'radial',
   mirrorAxis: 'quad',
@@ -178,16 +184,19 @@ export function normalizeLocalNormalize(input: unknown): LocalNormalizeSettings 
   };
 }
 export function normalizeEffectStudio(input: unknown): EffectStudioState {
-  const raw = (input && typeof input === 'object' ? input : {}) as { effects?: unknown };
+  const raw = (input && typeof input === 'object' ? input : {}) as { version?: unknown; effects?: unknown };
   const items = Array.isArray(raw.effects) ? raw.effects : [];
   const seen = new Set<StudioEffectType>();
+  const ids = new Set<string>();
   const effects: StudioEffect[] = [];
   for (const item of items) {
     if (!item || typeof item !== 'object') continue;
     const e = item as Partial<StudioEffect>;
     if (!e.type || seen.has(e.type)) continue;
+    let id = typeof e.id === 'string' && e.id ? e.id : e.type + '-primary';
+    while (ids.has(id)) id += '-' + e.type;
     const shared = {
-      id: typeof e.id === 'string' && e.id ? e.id : e.type + '-primary',
+      id,
       version: 1 as const,
       visible: e.visible === true,
     };
@@ -208,11 +217,25 @@ export function normalizeEffectStudio(input: unknown): EffectStudioState {
         continue;
     }
     seen.add(e.type);
+    ids.add(id);
   }
-  return { version: 1, effects };
+  // Version 1 stored insertion order but always rendered in a fixed order.
+  if (raw.version !== 2) {
+    effects.sort((a, b) => STUDIO_EFFECT_TYPES.indexOf(a.type) - STUDIO_EFFECT_TYPES.indexOf(b.type));
+  }
+  return { version: 2, effects };
+}
+
+export function reorderStudioEffects(state: EffectStudioState, ids: string[]): EffectStudioState {
+  const byId = new Map(state.effects.map((effect) => [effect.id, effect]));
+  if (ids.length !== state.effects.length || new Set(ids).size !== ids.length || ids.some((id) => !byId.has(id))) {
+    return state;
+  }
+  if (ids.every((id, index) => id === state.effects[index].id)) return state;
+  return { ...state, effects: ids.map((id) => byId.get(id)!) };
 }
 export function createStudioEffect(type: StudioEffectType): StudioEffect {
-  const shared = { id: type + '-primary', version: 1 as const, visible: false };
+  const shared = { id: crypto.randomUUID(), version: 1 as const, visible: true };
   switch (type) {
     case 'kaleidoscope':
       return { ...shared, type, settings: { ...DEFAULT_KALEIDOSCOPE } };

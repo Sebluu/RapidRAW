@@ -8,10 +8,11 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { addKeys, animateLook, channelsOf, lookTimeOf, numericLeaves, recordLookEdit } from './src/utils/video/lookAnimation';
-      export { createStudioEffect, normalizeEffectStudio } from './src/utils/effectStudio';
+      export { createStudioEffect, normalizeEffectStudio, reorderStudioEffects } from './src/utils/effectStudio';
       export { createClipItem, mediaDurationTicks } from './src/utils/video/model';
       export { DEFAULT_FPS } from './src/utils/video/time';
       export { TICKS_PER_SECOND } from './src/types/video';
+      export { ADJUSTMENT_GROUPS, COPYABLE_ADJUSTMENT_KEYS, copyableAdjustments } from './src/utils/adjustments';
     `,
     resolveDir: root,
   },
@@ -22,7 +23,7 @@ const { outputFiles } = await build({
 });
 const api = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
 
-const lookWith = (...effects) => ({ effectStudio: { version: 1, effects } });
+const lookWith = (...effects) => ({ effectStudio: { version: 2, effects } });
 const parameter = (effect, key) => `effectStudio.effects.#${effect.id}.settings.${key}`;
 
 test('all numeric studio settings have stable animation paths', () => {
@@ -59,7 +60,13 @@ test('reordering or removing other effects preserves the animated effect identit
   second.settings.angle = 10;
   const path = parameter(second, 'angle');
   const keyed = api.addKeys(lookWith(first, second), [path], 0, 0);
-  const reordered = { ...keyed, effectStudio: { ...keyed.effectStudio, effects: [second, first] } };
+  const edited = { ...keyed, effectStudio: api.reorderStudioEffects(keyed.effectStudio, [second.id, first.id]) };
+  const reordered = JSON.parse(JSON.stringify(api.recordLookEdit(keyed, edited, 0, 500, true, 0)));
+  assert.deepEqual(api.channelsOf(reordered), api.channelsOf(keyed));
+  assert.deepEqual(
+    api.normalizeEffectStudio(reordered.effectStudio).effects.map((effect) => effect.id),
+    [second.id, first.id],
+  );
   assert.equal(api.animateLook(reordered, 0).effectStudio.effects[0].settings.angle, 10);
   const removed = { ...keyed, effectStudio: { ...keyed.effectStudio, effects: [first] } };
   assert.doesNotThrow(() => api.animateLook(removed, 500));
@@ -75,4 +82,33 @@ test('still images become timeline clips with adjustable duration', () => {
   assert.equal(api.mediaDurationTicks(info, 'image'), Number.POSITIVE_INFINITY);
   const extended = { ...clip, duration: 10 * api.TICKS_PER_SECOND };
   assert.equal(api.lookTimeOf(extended, 7 * api.TICKS_PER_SECOND, api.DEFAULT_FPS), 7 * api.TICKS_PER_SECOND);
+});
+
+test('removing and re-adding a module does not revive its previous keyframes', () => {
+  const previous = api.createStudioEffect('prism');
+  previous.settings.angle = 90;
+  const animated = api.addKeys(lookWith(previous), [parameter(previous, 'angle')], 0, 0);
+  const replacement = api.createStudioEffect('prism');
+  const updated = { ...animated, effectStudio: lookWith(replacement).effectStudio };
+  const evaluated = api.animateLook(updated, 0);
+  assert.equal(evaluated.effectStudio.effects[0].id, replacement.id);
+  assert.equal(evaluated.effectStudio.effects[0].settings.angle, replacement.settings.angle);
+});
+
+test('preset and copy settings preserve complete effect stacks without sharing mutable state', () => {
+  const effect = api.createStudioEffect('prism');
+  const kaleidoscope = api.createStudioEffect('kaleidoscope');
+  effect.settings.amount = 27;
+  effect.visible = false;
+  const source = lookWith(kaleidoscope, effect);
+  const copied = api.copyableAdjustments(source);
+  assert.deepEqual(api.ADJUSTMENT_GROUPS.effectStudio[0].keys, ['effectStudio']);
+  assert.equal(api.COPYABLE_ADJUSTMENT_KEYS.filter((key) => key === 'effectStudio').length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(copied)).effectStudio, source.effectStudio);
+  assert.deepEqual(
+    api.normalizeEffectStudio(copied.effectStudio).effects.map((entry) => entry.id),
+    [kaleidoscope.id, effect.id],
+  );
+  copied.effectStudio.effects[1].settings.amount = 80;
+  assert.equal(source.effectStudio.effects[1].settings.amount, 27);
 });
