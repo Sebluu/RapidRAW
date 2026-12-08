@@ -12,7 +12,7 @@ use crate::app::state::AppState;
 use crate::decode::as_shot::as_shot;
 use crate::decode::white_balance::WhiteBalance;
 use crate::effects::motion_blur::{Shutter, shutter};
-use crate::masks::generation::MaskDefinition;
+use crate::masks::generation::{MaskContent, MaskDefinition, MaskSpace};
 use crate::render::adjustment_utils::hydrate_adjustments;
 use crate::render::gpu::compute::Slot;
 use crate::render::gpu::context::GpuContext;
@@ -22,9 +22,9 @@ use crate::render::options::RenderOptions;
 use crate::render::source::{RenderSource, SourceTransform};
 use crate::render::uniforms::get_all_adjustments_from_json;
 use crate::retouch::clone_heal::stroke_anchor;
-use crate::retouch::stamps::{StampCache, StampSpace, is_tracked};
+use crate::retouch::live::{LiveSpace, is_tracked};
 use crate::video::compose::ColorKey;
-use crate::video::engine::range_masks::{self, MaskSpace, RangeMasks};
+use crate::video::engine::range_masks::{self, RangeMasks};
 use crate::video::engine::temporal::Denoise;
 use crate::video::geometry::{cell_crop, scaling, shift, similarity};
 use crate::video::hash_of;
@@ -59,7 +59,6 @@ pub struct MaskCache {
     bitmaps: Arc<Vec<GrayImage>>,
     cutout: Option<Cutout>,
     ranges: Option<RangeMasks>,
-    stamps: StampCache,
 }
 
 impl MaskCache {
@@ -214,7 +213,7 @@ pub struct LookTarget<'a> {
     pub white_balance: Option<WhiteBalance>,
     pub maps: &'a [(&'static str, String)],
     pub follows: &'a [(String, Follow)],
-    pub stamps: bool,
+    pub retouch: bool,
     pub footage: bool,
     pub view: FrameView,
     pub grain_frame: u64,
@@ -429,13 +428,28 @@ impl MaskWarp {
 }
 
 fn path_mut<'a>(json: &'a mut Value, path: &str) -> Option<&'a mut Value> {
+    let mut ending = path.rsplit('.');
+    ending.next();
+    let field = ending.next();
+    let indexed_harmony =
+        ending.next() == Some("colorHarmony") && matches!(field, Some("nodes" | "nodeSaturation"));
+    let depth = path.split('.').count();
     path.split('.')
-        .try_fold(json, |node, segment| match segment.strip_prefix('#') {
-            Some(id) => node
-                .as_array_mut()?
-                .iter_mut()
-                .find(|entry| entry["id"].as_str() == Some(id)),
-            None => node.get_mut(segment),
+        .enumerate()
+        .try_fold(json, |node, (index, segment)| {
+            match segment.strip_prefix('#') {
+                Some(id) => node
+                    .as_array_mut()?
+                    .iter_mut()
+                    .find(|entry| entry["id"].as_str() == Some(id)),
+                None if indexed_harmony && index + 1 == depth && node.is_array() => {
+                    let [slot @ b'0'..=b'3'] = segment.as_bytes() else {
+                        return None;
+                    };
+                    node.get_mut((slot - b'0') as usize)
+                }
+                None => node.get_mut(segment),
+            }
         })
 }
 
@@ -460,6 +474,55 @@ pub(crate) fn animate_look(json: &Value, time: f64) -> Option<Value> {
         }
     }
     Some(look)
+}
+
+#[cfg(test)]
+mod harmony_animation_tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn harmony_nodes_and_saturation_animate_in_the_native_video_path() {
+        let end = ticks(1.0);
+        let look = json!({
+            "colorHarmony": { "nodes": [10.0, 190.0], "nodeSaturation": [1.0, 1.0] },
+            "animation": {
+                "colorHarmony.nodes.0": [{"time": 0, "value": 10.0}, {"time": end, "value": 90.0}],
+                "colorHarmony.nodeSaturation.1": [{"time": 0, "value": 1.0}, {"time": end, "value": 2.0}],
+                "colorHarmony.nodes.9": [{"time": 0, "value": 9.0}]
+            }
+        });
+        let mid = animate_look(&look, 0.5).unwrap();
+        assert_eq!(mid["colorHarmony"]["nodes"], json!([50.0, 190.0]));
+        assert_eq!(mid["colorHarmony"]["nodeSaturation"], json!([1.0, 1.5]));
+        assert_eq!(look["colorHarmony"]["nodes"], json!([10.0, 190.0]));
+    }
+
+    #[test]
+    fn harmony_mask_channels_preserve_mask_identity_and_array_bounds() {
+        let look = json!({
+            "masks": [
+                {"id": "one", "adjustments": {"colorHarmony": {"nodes": [10.0], "nodeSaturation": [1.0]}}},
+                {"id": "two", "adjustments": {"colorHarmony": {"nodes": [20.0], "nodeSaturation": [1.0]}}}
+            ],
+            "animation": {
+                "masks.#two.adjustments.colorHarmony.nodes.0": [{"time": 0, "value": 80.0}],
+                "masks.#two.adjustments.colorHarmony.nodeSaturation.0": [{"time": 0, "value": 1.5}],
+                "masks.#two.adjustments.colorHarmony.nodes.01": [{"time": 0, "value": 99.0}],
+                "masks.0.adjustments.colorHarmony.nodes.0": [{"time": 0, "value": 99.0}]
+            }
+        });
+        let shown = animate_look(&look, 0.0).unwrap();
+        assert_eq!(shown["masks"][0], look["masks"][0]);
+        assert_eq!(
+            shown["masks"][1]["adjustments"]["colorHarmony"]["nodes"],
+            json!([80.0])
+        );
+        assert_eq!(
+            shown["masks"][1]["adjustments"]["colorHarmony"]["nodeSaturation"],
+            json!([1.5])
+        );
+    }
 }
 
 pub fn shutter_at(look: &Look, time: Option<f64>) -> Option<Shutter> {
@@ -635,24 +698,24 @@ pub fn render_look(
     .with_noise_key(target.noise_key);
     let crop_offset = render_source.crop_offset();
     let (width, height) = render_source.size();
-    let stamp_space = StampSpace::new(
+    let live_space = LiveSpace::new(
         &render_source.transform,
         source.size,
         base_scale,
         crop_offset,
+        crate::adjustments::negative_conversion::effective_is_raw(target.is_raw, json),
     );
-    let render_source = render_source.with_stamps(
-        target
-            .stamps
-            .then(|| {
-                let tracked = target
-                    .time
-                    .and_then(|time| patches_at(json, time, target.full_size));
-                let patches = tracked.as_ref().or_else(|| json.get("aiPatches"))?;
-                masks.stamps.get(patches.as_array()?, &stamp_space)
-            })
-            .flatten(),
-    );
+    let tracked_patches = target
+        .time
+        .filter(|_| target.retouch)
+        .and_then(|time| patches_at(json, time, target.full_size));
+    let patches = tracked_patches
+        .as_ref()
+        .or_else(|| json.get("aiPatches"))
+        .filter(|_| target.retouch)
+        .and_then(Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    let render_source = render_source.with_retouch(patches, &live_space);
 
     let tracked = target.time.and_then(|time| {
         masks_following(
@@ -673,6 +736,8 @@ pub fn render_look(
             .as_ref()
             .or(animated.as_ref().map(|json| &json["masks"]))
             .map(Value::to_string),
+        target.retouch,
+        tracked_patches.as_ref().map(Value::to_string),
     ));
     if masks.key != mask_key {
         let source = tracked.as_ref().or_else(|| json.get("masks"));
@@ -686,6 +751,10 @@ pub fn render_look(
                 size: (width, height),
                 scale: base_scale,
                 crop_offset,
+            },
+            MaskContent {
+                image: None,
+                patches,
             },
         );
         let containers = source
@@ -743,8 +812,7 @@ pub fn render_look(
             roi: None,
             hsl_probe: false,
             motion_blur: crate::effects::motion_blur::MotionBlurs::new(
-                target.path,
-                json,
+                &render_source,
                 (width, height),
                 crop_offset,
                 target.full_size.0.max(target.full_size.1) as f32 * base_scale,

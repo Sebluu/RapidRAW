@@ -19,16 +19,20 @@ The joint demo and companion links explain how the pieces work together.
 ## Validation and submission status
 
 All independent frontend builds and type checks passed. The combined native Rust
-check passed. Focused stack/animation/still-clip checks passed. All five native Color Harmonizer
-unit tests passed (working-space colors, current video frames, padding, neutral
-and transparent pixels, throttling and subscription cleanup). Revised native UI, playback timing, memory and export
+check passed. Focused stack/animation/still-clip checks passed. All eight focused native harmony tests passed, including frame sampling,
+subscription cleanup, global/mask specialization and hue/saturation interpolation
+in the native preview/export path. Seven frontend Harmonizer regressions cover
+keyframe recording/round-trips, masks, late opening, cancellation and paused/program
+frame routing. Playback follows the native scope cadence of 200 ms. The combined Vulkan
+shader/pipeline test passed on llvmpipe (LLVM 21.1.8); this validates shader
+compilation without a desktop window and does not establish playback FPS. Revised native UI, playback timing, memory and export
 review remain pending because the session cannot connect to the desktop.
 
-These preparations use `dec4d15f321d70dd7751ec60cb2cda9462141082`, the upstream
-base already in the supplied test build. Upstream `main` was observed at
-`b47d0f1746b083425a65eb2b234e0bdf65356bd5` (1.7.3) on 2026-12-08. Reconcile
-onto that newer base and repeat native review before submitting ready-for-review
-PRs. The branch split itself does not include unrelated upstream upgrades.
+All preparations now include the official `v1.7.3` release,
+`b47d0f1746b083425a65eb2b234e0bdf65356bd5`. The shared build and independent
+branches use the 1.7.3 version metadata and the upstream rendering changes.
+The original Human/UI test predates this revision; revised desktop playback,
+FPS and long-run memory review remain separate from automated verification.
 
 No new upstream PRs have been submitted from this preparation.
 

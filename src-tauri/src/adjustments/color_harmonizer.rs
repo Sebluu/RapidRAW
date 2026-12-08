@@ -4,13 +4,11 @@ use crate::render::color_space::working_to_oklab;
 use image::{DynamicImage, GenericImageView};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 
 use crate::render::analytics::AnalyticsFrame;
 
 const VIDEO_SAMPLE_LIMIT: usize = 4096;
-const VIDEO_INTERVAL: Duration = Duration::from_millis(200);
 const VIDEO_SUBSCRIBER_LIMIT: usize = 4;
 
 struct VideoSubscriber {
@@ -21,12 +19,10 @@ struct VideoSubscriber {
 
 struct VideoScope {
     subscribers: Vec<VideoSubscriber>,
-    last_sample: Option<(String, Instant)>,
 }
 
 static VIDEO_SCOPE: Mutex<VideoScope> = Mutex::new(VideoScope {
     subscribers: Vec::new(),
-    last_sample: None,
 });
 static VIDEO_SCOPE_VISIBLE: AtomicBool = AtomicBool::new(false);
 
@@ -48,7 +44,6 @@ pub fn subscribe_color_harmony_video_histogram(
         paths,
         channel,
     });
-    scope.last_sample = None;
     VIDEO_SCOPE_VISIBLE.store(true, Ordering::Release);
     Ok(())
 }
@@ -60,7 +55,6 @@ pub fn unsubscribe_color_harmony_video_histogram(subscription_id: String) {
         .subscribers
         .retain(|entry| entry.id != subscription_id);
     if scope.subscribers.is_empty() {
-        scope.last_sample = None;
         VIDEO_SCOPE_VISIBLE.store(false, Ordering::Release);
     }
 }
@@ -77,20 +71,14 @@ pub fn publish_video_histogram(path: &str, frame: &AnalyticsFrame) {
         .subscribers
         .iter()
         .any(|entry| entry.paths.iter().any(|p| p == path))
-        || scope
-            .last_sample
-            .as_ref()
-            .is_some_and(|(previous, at)| previous == path && at.elapsed() < VIDEO_INTERVAL)
     {
         return;
     }
     let bins = video_color_harmony_histogram(frame);
-    scope.last_sample = Some((path.to_owned(), Instant::now()));
     scope.subscribers.retain(|entry| {
         !entry.paths.iter().any(|p| p == path) || entry.channel.send(bins.to_vec()).is_ok()
     });
     if scope.subscribers.is_empty() {
-        scope.last_sample = None;
         VIDEO_SCOPE_VISIBLE.store(false, Ordering::Release);
     }
 }
@@ -262,7 +250,7 @@ mod tests {
         assert_eq!(received.load(Ordering::Relaxed), 0);
         publish_video_histogram("clip", &frame);
         publish_video_histogram("clip", &frame);
-        assert_eq!(received.load(Ordering::Relaxed), 1);
+        assert_eq!(received.load(Ordering::Relaxed), 2);
 
         subscribe_color_harmony_video_histogram(
             "new-wheel".into(),
@@ -272,11 +260,11 @@ mod tests {
         .unwrap();
         unsubscribe_color_harmony_video_histogram("old-wheel".into());
         publish_video_histogram("clip", &frame);
-        assert_eq!(received.load(Ordering::Relaxed), 2);
+        assert_eq!(received.load(Ordering::Relaxed), 3);
         unsubscribe_color_harmony_video_histogram("new-wheel".into());
         assert!(!VIDEO_SCOPE_VISIBLE.load(Ordering::Acquire));
         publish_video_histogram("clip", &frame);
-        assert_eq!(received.load(Ordering::Relaxed), 2);
+        assert_eq!(received.load(Ordering::Relaxed), 3);
         assert!(VIDEO_SCOPE.lock().unwrap().subscribers.is_empty());
     }
 

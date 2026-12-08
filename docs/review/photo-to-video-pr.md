@@ -29,10 +29,9 @@ Color Harmonizer remains in [#2086](https://github.com/CyberTimon/RapidRAW/pull/
 - Still-clip checks cover default/extended duration, media and saved look reference.
 - [ ] Native UI test of this revised branch completed.
 
-Prepared against the existing combined build's upstream base `dec4d15f`.
+Prepared against the official `v1.7.3` release (`b47d0f17`).
 The OS is Ubuntu 26.04, Intel Iris Xe. Desktop access was blocked in the agent
-session, so a native end-to-end result is not claimed. A newer upstream main must
-be reconciled before marking this ready for maintainer review.
+session, so a native end-to-end UI result is not claimed.
 
 ## AI Disclaimer
 

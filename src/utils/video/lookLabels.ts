@@ -164,6 +164,26 @@ const pathLabel = (look: Adjustments, path: string, t: TFunction) =>
 
 export const lookValueLabel = (look: Adjustments, path: string, t: TFunction) => {
   const [root, ...rest] = path.split('.');
+  const segments = path.split('.');
+  const harmonyAt = segments.lastIndexOf('colorHarmony');
+  if (harmonyAt >= 0) {
+    const [field, index] = segments.slice(harmonyAt + 1);
+    const prefix = harmonyAt > 0 ? pathLabel(look, segments.slice(0, harmonyAt).join('.'), t) : null;
+    const key = { anchor: 'rotation', strength: 'strength', width: 'width', neutralProtection: 'neutral' }[field];
+    const node = field === 'nodes' || field === 'nodeSaturation';
+    return [
+      prefix,
+      t('adjustments.colorHarmonizer.title'),
+      node ? `${t('adjustments.colorHarmonizer.node')} ${Number(index) + 1}` : null,
+      node
+        ? t(field === 'nodes' ? 'adjustments.color.hue' : 'adjustments.colorHarmonizer.saturation')
+        : key
+          ? t(`adjustments.colorHarmonizer.${key}` as ParseKeys)
+          : humanize(field ?? ''),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
   if (root === 'effectStudio') {
     const [, id, , field] = rest;
     const effect = look.effectStudio?.effects.find((candidate) => `#${candidate.id}` === id);

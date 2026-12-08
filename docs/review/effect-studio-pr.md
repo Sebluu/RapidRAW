@@ -31,13 +31,14 @@ Color Harmonizer is independent in [#2086](https://github.com/CyberTimon/RapidRA
 - Independent TypeScript, Vite build and stack/animation checks passed.
 - Checks cover enabled/bypassed states, legacy sidecars, instance identity,
   reorder/interpolation, project round-trips and copyable preset data.
-- Combined Rust check passed; no new dependencies are added.
+- Independent Rust check passed; no new dependencies are added.
 - [ ] Revised native UI, GPU playback/export and long-run memory verified.
 
-The current preparation uses upstream `dec4d15f`, matching the existing local test
-build. Desktop control was unavailable in the agent session. This is a review
-preparation, with native coverage and reconciliation onto newer upstream main
-remaining before a ready-for-review submission.
+The preparation now includes the official `v1.7.3` release (`b47d0f17`).
+Studio preserves its input's new preview scale and keeps the Kaleidoscope edge
+color in a separate layout column from the native keyframe controls. Desktop
+control was unavailable in the agent session; revised native UI/FPS and memory
+coverage remain pending.
 
 ## AI Disclaimer
 

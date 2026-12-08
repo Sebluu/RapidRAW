@@ -99,14 +99,14 @@ export default function KaleidoscopeControls({ settings, onChange }: Props) {
       <div className="border-t border-bg-secondary pt-3">
         <div className="mb-3 text-sm font-semibold text-text-primary">{l('segmentEdges')}</div>
         {slider('edgeBlur', l('lensSoftness'), 0, 100, 1, '%')}
-        <div className="relative">
-          {slider('edgeVignette', l('edgeVignette'), 0, 100, 1, '%')}
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">{slider('edgeVignette', l('edgeVignette'), 0, 100, 1, '%')}</div>
           <input
             type="color"
             aria-label={l('edgeColor')}
             title={l('edgeColor')}
             value={settings.edgeColor}
-            className="absolute right-16 top-0.5 h-5 w-6 cursor-pointer rounded-md bg-bg-secondary p-0.5"
+            className="mt-0.5 h-5 w-6 shrink-0 cursor-pointer rounded-md bg-bg-secondary p-0.5"
             onChange={(event) => change('edgeColor', event.target.value)}
           />
         </div>
