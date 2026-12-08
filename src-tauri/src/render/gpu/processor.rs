@@ -1269,6 +1269,7 @@ impl GpuProcessor {
                 needs: input.needs,
                 width: input.width,
                 height: input.height,
+                scale: input.scale,
                 transform_key: input.transform_key,
                 source_identity: input.source_identity,
                 noise_key: input.noise_key,
@@ -1346,6 +1347,7 @@ impl GpuProcessor {
                     enc,
                     &input.texture_view,
                     size,
+                    input.scale,
                     input.is_raw == 1,
                     mask_view,
                     &profile,
@@ -1365,6 +1367,7 @@ impl GpuProcessor {
             needs: input.needs,
             width: input.width,
             height: input.height,
+            scale: input.scale,
             transform_key: input.transform_key,
             source_identity: input.source_identity,
             noise_key: input.noise_key,
@@ -1427,6 +1430,7 @@ impl GpuProcessor {
             needs: input.needs,
             width: input.width,
             height: input.height,
+            scale: input.scale,
             transform_key: input.transform_key,
             source_identity: input.source_identity,
             noise_key: input.noise_key,
@@ -1717,6 +1721,7 @@ impl GpuProcessor {
             needs: input.needs,
             width: input.width,
             height: input.height,
+            scale: input.scale,
             transform_key: input.transform_key,
             source_identity: input.source_identity,
             noise_key: input.noise_key,
@@ -1758,6 +1763,7 @@ impl GpuProcessor {
         if request.lut.is_none() {
             request.adjustments.global.has_lut = 0;
         }
+        request.adjustments.global.texel_scale = input.scale;
         let studio = self.studio_image(input, &request.adjustments)?;
         let input = studio.as_deref().unwrap_or(input);
         let input_texture_view = &input.texture_view;

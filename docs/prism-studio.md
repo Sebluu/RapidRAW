@@ -81,7 +81,10 @@ parameters; keyframe changes invalidate it, while ordinary adjustment edits reus
 it. Neighborhood maps are rebuilt from the processed source, so subsequent tone,
 detail and masking tools see consistent input. Active stages consume intermediate
 GPU memory, especially for large exports. The cache key also includes processing
-order. Source denoising and motion blur retain their upstream positions before
+order. The 1.7.3 input preview scale is retained through the Studio cache, so
+upstream sharpening uses the correct texel scale. The Kaleidoscope edge-color
+input occupies a separate layout column beside the vignette slider and cannot
+cover its keyframe controls. Source denoising and motion blur retain their upstream positions before
 the Studio passes.
 
 ### Local Normalize
