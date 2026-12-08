@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import { Link2, Link2Off, RotateCcw, Sparkles, ChevronDown } from 'lucide-react';
 import HarmonyRulePicker from './HarmonyRulePicker';
 import Slider from '../ui/Slider';
@@ -18,6 +18,8 @@ import {
 } from '../../utils/colorHarmony';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Invokes } from '../../types/invokes';
+import { useVideoStore } from '../../store/useVideoStore';
+import { useVisibleElement } from '../../hooks/useVisibleElement';
 
 type Props = {
   adjustments: Adjustments;
@@ -100,7 +102,9 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
   const { t } = useTranslation();
   const harmony: ColorHarmonySettings = adjustments.colorHarmony ?? DEFAULT_COLOR_HARMONY;
   const selectedPath = useEditorStore((state) => state.selectedImage?.path);
+  const videoPath = useVideoStore((state) => state.session?.path);
   const wheelRef = useRef<SVGSVGElement | null>(null);
+  const visible = useVisibleElement(wheelRef, isOpen);
   const dragRef = useRef<{ index: number | 'rotate'; pointer: number } | null>(null);
   const pendingHueRef = useRef<number | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -109,7 +113,7 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
   const [sampling, setSampling] = useState(false);
 
   useEffect(() => {
-    if (!selectedPath || !isOpen) {
+    if (!selectedPath || !visible || videoPath) {
       setHistogram([]);
       setSampling(false);
       return;
@@ -151,7 +155,43 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
       cancelled = true;
       if (retryTimer !== undefined) clearTimeout(retryTimer);
     };
-  }, [selectedPath, isOpen]);
+  }, [selectedPath, visible, videoPath]);
+
+  useEffect(() => {
+    if (!visible || !videoPath) return;
+    let cancelled = false;
+    const subscriptionId = crypto.randomUUID();
+    const channel = new Channel<number[]>();
+    channel.onmessage = (bins) => {
+      if (cancelled || bins.length !== 72 || bins.some((bin) => !Number.isFinite(bin) || bin < 0)) return;
+      setHistogram(bins);
+      setSampling(false);
+    };
+    setHistogram([]);
+    setSampling(true);
+    const subscription = invoke(Invokes.SubscribeColorHarmonyVideoHistogram, {
+      subscriptionId,
+      paths: [...new Set([videoPath, selectedPath].filter((path): path is string => !!path))],
+      channel,
+    }).then(() => {
+      // Playback already sends scopes. Refresh once when revealing a paused frame.
+      if (!cancelled && !useVideoStore.getState().isPlaying) {
+        useEditorStore.getState().setEditor((state) => ({ displayRevision: state.displayRevision + 1 }));
+      }
+    });
+    void subscription.catch((error) => {
+      if (!cancelled) {
+        console.warn('Color harmony video histogram unavailable:', error);
+        setSampling(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+      void subscription
+        .then(() => invoke(Invokes.UnsubscribeColorHarmonyVideoHistogram, { subscriptionId }))
+        .catch(console.error);
+    };
+  }, [visible, videoPath, selectedPath]);
 
   const update = useCallback(
     (change: (current: ColorHarmonySettings) => ColorHarmonySettings) => {

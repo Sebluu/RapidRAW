@@ -48,7 +48,6 @@ export default function SortableStudioEffect({
         title={title}
         isOpen={isOpen}
         isContentVisible={effect.visible}
-        visibilityOnHover={false}
         onToggle={onToggle}
         onToggleVisibility={onToggleVisibility}
         actions={

@@ -3658,7 +3658,7 @@
       "more": "Mehr…",
       "saveAs": "Projekt speichern unter",
       "fpsMismatch": "Dieser Clip hat {{clip}} fps, das Projekt {{project}} fps.",
-      "openEditor": "Videobearbeitung öffnen"
+      "openEditor": "Videoeditor öffnen"
     },
     "proxies": {
       "title": "Proxys",

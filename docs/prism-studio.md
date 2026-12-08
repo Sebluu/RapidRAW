@@ -9,9 +9,9 @@ visibility toggles, history and nondestructive adjustment storage.
 A fresh image has an empty effect stack and is unchanged. Use the plus beside an
 effect name to add it. The module opens enabled with useful settings, so adding
 it immediately shows its result. An open eye beside the title means the effect
-is enabled; a crossed-out eye means it is bypassed. Studio keeps this state
-indicator visible without hovering. Clicking it bypasses processing while
-retaining the settings. The trash button removes the instance.
+is enabled; a crossed-out eye means it is bypassed. As in the standard adjustment sections, the enabled eye appears on header
+hover; a bypassed effect keeps its crossed-out eye visible. Clicking it bypasses
+processing while retaining the settings. The trash button removes the instance.
 
 Existing saved amounts and visibility are preserved. Removing and re-adding a
 module creates a new instance ID, so a previous instance's animation cannot
