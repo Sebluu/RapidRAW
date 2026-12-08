@@ -726,6 +726,8 @@ pub fn run() {
             adjustments::auto_adjust::calculate_auto_adjustments,
             adjustments::white_balance_picker::sample_white_balance,
             adjustments::color_harmonizer::sample_color_harmony_histogram,
+            adjustments::color_harmonizer::subscribe_color_harmony_video_histogram,
+            adjustments::color_harmonizer::unsubscribe_color_harmony_video_histogram,
             adjustments::auto_straighten::calculate_auto_straighten,
             library::sidecars::apply_auto_straighten_to_paths,
             masks::generation::generate_mask_overlay,

@@ -447,6 +447,7 @@ pub fn start_analytics_worker(app_handle: tauri::AppHandle) {
             }
             last_run = Some(std::time::Instant::now());
 
+            crate::adjustments::color_harmonizer::publish_video_histogram(&job.path, &job.frame);
             let frame = job.frame.into_srgb();
             let histogram_data = calculate_histogram(&frame).ok();
 

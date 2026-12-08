@@ -20,8 +20,10 @@ and node saturation is 100%.
    In Custom it positions each node at a different detected hue, strongest first.
    If fewer distinct hues exist, unmatched nodes retain their positions.
 
-The wheel displays a cached **source-preview histogram**, rather than a live
-post-adjustment vectorscope. Grayscale images may have no dominant hue to match.
+For photos the wheel displays a cached **source-preview histogram**. In video
+sessions it follows the currently displayed, processed frame, including animated
+looks and Effect Studio when available. This scope never changes the chosen
+palette automatically. Grayscale frames may have no dominant hue to match.
 
 ## Processing and performance
 
@@ -41,6 +43,19 @@ post-adjustment vectorscope. Grayscale images may have no dominant hue to match.
   cached source preview. It does not trigger a render or GPU readback. A 48-entry
   frontend LRU and shared in-flight requests avoid repeated analysis; palette
   changes do not resample the image.
+- Video analysis subscribes only while the expanded wheel intersects the viewport
+  and the document is visible. Collapsing, scrolling it out of view, switching
+  panels or hiding the window removes the subscription; photo sampling follows
+  the same visibility gate.
+- Video reuses the existing scope readback on the analytics worker, with at most
+  4,096 sampled pixels and five updates per second. It adds no GPU readback,
+  decoder, frame cache or disk writes. Only the current 72-bin result is sent;
+  changing clips cannot add entries to the photo LRU. Opening the wheel while
+  paused requests one normal preview refresh to obtain the current scope.
+- With no visible subscriber, video sampling returns after one atomic visibility
+  check. Active analysis still consumes a small amount of CPU time; zero-cost
+  live analysis and unchanged playback performance on every system are not
+  guaranteed. Playback timing and long-run memory still need native review.
 - The chroma-weighted histogram has 72 circular bins. Smoothing and 30° peak
   separation prevent adjacent shades from occupying several Custom nodes.
 - Neutral palette changes save metadata without regenerating an identical
@@ -49,7 +64,7 @@ post-adjustment vectorscope. Grayscale images may have no dominant hue to match.
 
 English and German labels are supplied; other locales use the existing fallback.
 Monochrome processing bypasses the Harmonizer. Spatial color smoothing and live
-post-adjustment analysis are outside this feature's scope.
+post-adjustment analysis for still photos are outside this feature's scope.
 
 ## Validation
 

@@ -7,6 +7,8 @@ export enum Invokes {
   CalculateAutoAdjustments = 'calculate_auto_adjustments',
   SampleWhiteBalance = 'sample_white_balance',
   SampleColorHarmonyHistogram = 'sample_color_harmony_histogram',
+  SubscribeColorHarmonyVideoHistogram = 'subscribe_color_harmony_video_histogram',
+  UnsubscribeColorHarmonyVideoHistogram = 'unsubscribe_color_harmony_video_histogram',
   SampleMaskReference = 'sample_mask_reference',
   FindCloneSource = 'find_clone_source',
   CalculateAutoStraighten = 'calculate_auto_straighten',
