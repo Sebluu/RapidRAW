@@ -33,6 +33,9 @@ keyframe diamonds, easing and recording mode. In Custom, each node's hue can als
 be keyed independently. Palette rotation keys the anchor and all hue nodes as one
 group, keeping a linked palette together. Rule and node count remain static.
 
+The numeric Palette Rotation and Custom node hue sliders appear only in video
+mode. Photo editing uses the wheel to position and rotate the palette.
+
 The wheel follows evaluated node hues during playback. Numeric node-array paths
 are supported in both frontend preview and native video preview/export, including
 mask adjustments. Video keeps the width slider's full 0.25–4 domain so animating

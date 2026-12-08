@@ -389,12 +389,15 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
       )}
 
       <div className="flex flex-col border-t border-border pt-3">
-        <HarmonyRotation
-          harmony={harmony}
-          onRotate={(angle) => update((current) => rotateHarmony(current, angle))}
-          onDragStateChange={onDragStateChange}
-        />
-        {harmony.rule === 'custom' &&
+        {videoPath && (
+          <HarmonyRotation
+            harmony={harmony}
+            onRotate={(angle) => update((current) => rotateHarmony(current, angle))}
+            onDragStateChange={onDragStateChange}
+          />
+        )}
+        {videoPath &&
+          harmony.rule === 'custom' &&
           harmony.nodes.map((hue, index) => (
             <Slider
               key={`node-hue-${index}`}
