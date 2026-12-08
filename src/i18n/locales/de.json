@@ -3535,7 +3535,8 @@
       "removeFromRecent": "Aus letzten Projekten entfernen",
       "more": "Mehr…",
       "saveAs": "Projekt speichern unter",
-      "fpsMismatch": "Dieser Clip hat {{clip}} fps, das Projekt {{project}} fps."
+      "fpsMismatch": "Dieser Clip hat {{clip}} fps, das Projekt {{project}} fps.",
+      "openEditor": "Videoeditor öffnen"
     },
     "proxies": {
       "title": "Proxys",
