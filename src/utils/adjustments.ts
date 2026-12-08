@@ -6,6 +6,7 @@ import type { AdjustmentLayout, AppSettings } from '../types/settings';
 import type { WhiteBalance } from './whiteBalance';
 import defaultAdjustments from './defaultAdjustments.json';
 import type { ParseKeys } from 'i18next';
+import { normalizeEffectStudio, type EffectStudioState } from './effectStudio';
 
 export enum ActiveChannel {
   Blue = 'blue',
@@ -305,6 +306,7 @@ export interface ParametricCurve {
 }
 
 export interface Adjustments {
+  effectStudio: EffectStudioState;
   activeTools: ActiveTools;
   [index: string]: any;
   aiDenoiseAmount: number;
@@ -818,6 +820,7 @@ export const normalizeLoadedAdjustments = (loadedAdjustments: Adjustments): any 
   return {
     ...INITIAL_ADJUSTMENTS,
     ...loadedAdjustments,
+    effectStudio: normalizeEffectStudio(loadedAdjustments.effectStudio),
     guidedPerspective: {
       enabled: loadedAdjustments.guidedPerspective?.enabled ?? false,
       lines: (() => {
@@ -1131,6 +1134,7 @@ export const ADJUSTMENT_GROUPS: Record<string, AdjustmentGroup[]> = {
     },
   ],
   masks: [{ label: 'modals.copyPaste.groups.masks', keys: ['masks'] }],
+  effectStudio: [{ label: 'editor.effectStudio.title', keys: ['effectStudio'] }],
 };
 
 export const SPEED_EDIT_ADJUSTMENTS = [

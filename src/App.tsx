@@ -7,6 +7,8 @@ import {
   useRef,
   useMemo,
   useLayoutEffect,
+  lazy,
+  Suspense,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
@@ -114,6 +116,8 @@ import { isImmichAlbumId } from './utils/immichApi';
 import { guardWindowClose, watchWindowClose } from './utils/windowClose';
 import { MODAL_ROOT_ID } from './utils/modalRoot';
 import { useImmichEvents } from './hooks/useImmichEvents';
+
+const PrismStudioPanel = lazy(() => import('./components/panel/right/PrismStudioPanel'));
 
 const DND_MEASURING = { droppable: { strategy: MeasuringStrategy.Always } };
 const LAYOUT_SENSOR_OPTIONS = { activationConstraint: { distance: 5 } };
@@ -906,6 +910,14 @@ function App() {
           return (
             <LookPanelFrame needs="media">
               <AIPanel />
+            </LookPanelFrame>
+          );
+        case Panel.Prism:
+          return (
+            <LookPanelFrame>
+              <Suspense fallback={null}>
+                <PrismStudioPanel onNavigateToCommunity={() => setUI({ activeView: 'community' })} />
+              </Suspense>
             </LookPanelFrame>
           );
         case Panel.Presets:

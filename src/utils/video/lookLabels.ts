@@ -164,5 +164,17 @@ const pathLabel = (look: Adjustments, path: string, t: TFunction) =>
 
 export const lookValueLabel = (look: Adjustments, path: string, t: TFunction) => {
   const [root, ...rest] = path.split('.');
+  if (root === 'effectStudio') {
+    const [, id, , field] = rest;
+    const effect = look.effectStudio?.effects.find((candidate) => `#${candidate.id}` === id);
+    const label = { centerX: 'sourceX', centerY: 'sourceY', edgeBlur: 'lensSoftness' }[field] ?? field;
+    return [
+      t('editor.effectStudio.title'),
+      effect ? t(`editor.effectStudio.${effect.type}` as ParseKeys) : null,
+      t(`editor.effectStudio.${label}` as ParseKeys, { defaultValue: humanize(label ?? '') }),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
   return root === 'relightLights' ? lightLabel(look, rest, t) : pathLabel(look, path, t);
 };

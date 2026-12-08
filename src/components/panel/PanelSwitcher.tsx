@@ -9,6 +9,7 @@ import {
   Crop,
   Layers,
   Paintbrush,
+  WandSparkles,
   SwatchBook,
   FileInput,
   Camera,
@@ -34,6 +35,7 @@ export const PANEL_ICONS: Record<Panel, LucideIcon> = {
   [Panel.Crop]: Crop,
   [Panel.Masks]: Layers,
   [Panel.Ai]: Paintbrush,
+  [Panel.Prism]: WandSparkles,
   [Panel.Presets]: SwatchBook,
   [Panel.Export]: FileInput,
   [Panel.FolderTree]: FolderIcon,
@@ -47,6 +49,7 @@ export const PANEL_ICONS: Record<Panel, LucideIcon> = {
 };
 
 const PANEL_TITLES: Record<Panel, ParseKeys> = {
+  [Panel.Prism]: 'editor.effectStudio.title',
   [Panel.Metadata]: 'editor.metadata.title',
   [Panel.Adjustments]: 'editor.adjustments.title',
   [Panel.Crop]: 'editor.crop.title',
@@ -344,6 +347,7 @@ export function MobilePanelSwitcher({
     Panel.Crop,
     Panel.Masks,
     Panel.Ai,
+    Panel.Prism,
     Panel.Presets,
     Panel.Export,
   ];

@@ -78,6 +78,7 @@ const PHOTO_PANELS: Panel[] = [
   Panel.Crop,
   Panel.Masks,
   Panel.Ai,
+  Panel.Prism,
   Panel.Presets,
 ];
 
@@ -99,6 +100,7 @@ const VIDEO_PANELS: Panel[] = [
   Panel.Crop,
   Panel.Masks,
   Panel.Ai,
+  Panel.Prism,
   Panel.Presets,
   Panel.Effects,
   Panel.Captions,
@@ -125,6 +127,7 @@ const DEFAULT_PANEL_DEFAULT_REGIONS: Partial<Record<Panel, PanelRegion>> = {
   [Panel.Crop]: 'rightTop',
   [Panel.Masks]: 'rightTop',
   [Panel.Ai]: 'rightTop',
+  [Panel.Prism]: 'rightTop',
   [Panel.Presets]: 'rightTop',
   [Panel.Inspector]: 'rightTop',
   [Panel.Effects]: 'rightTop',
@@ -177,6 +180,7 @@ const defaultLayout = (mode: WorkspaceMode, isTetheringSupported: boolean) =>
             Panel.Crop,
             Panel.Masks,
             Panel.Ai,
+            Panel.Prism,
             Panel.Presets,
             Panel.Effects,
             Panel.Mixer,
@@ -189,7 +193,7 @@ const defaultLayout = (mode: WorkspaceMode, isTetheringSupported: boolean) =>
         panelLayout: {
           leftTop: [Panel.Metadata, Panel.FolderTree, Panel.Export, ...(isTetheringSupported ? [Panel.Tethering] : [])],
           leftBottom: [],
-          rightTop: [Panel.Adjustments, Panel.Crop, Panel.Masks, Panel.Ai, Panel.Presets],
+          rightTop: [Panel.Adjustments, Panel.Crop, Panel.Masks, Panel.Ai, Panel.Prism, Panel.Presets],
           rightBottom: [],
         },
         activePanels: { leftTop: Panel.FolderTree, leftBottom: null, rightTop: Panel.Adjustments, rightBottom: null },
@@ -245,11 +249,18 @@ export function reconcileWorkspace(
   });
 
   defaultPlacedPanels.forEach((panel) => {
-    if (!seenPanels.has(panel)) {
-      const targetRegion = DEFAULT_PANEL_DEFAULT_REGIONS[panel] || 'leftTop';
-      sanitizedLayout[targetRegion].push(panel);
-      seenPanels.add(panel);
+    if (seenPanels.has(panel)) return;
+    const targetRegion = DEFAULT_PANEL_DEFAULT_REGIONS[panel] || 'leftTop';
+    const items = sanitizedLayout[targetRegion];
+    if (panel === Panel.Prism) {
+      const aiIndex = items.indexOf(Panel.Ai);
+      const presetsIndex = items.indexOf(Panel.Presets);
+      const insertAt = aiIndex >= 0 ? aiIndex + 1 : presetsIndex >= 0 ? presetsIndex : items.length;
+      items.splice(insertAt, 0, panel);
+    } else {
+      items.push(panel);
     }
+    seenPanels.add(panel);
   });
 
   const sanitizedActive: Record<PanelRegion, Panel | null> = {
@@ -579,7 +590,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   panelLayout: {
     leftTop: [Panel.Metadata, Panel.FolderTree, Panel.Export],
     leftBottom: [],
-    rightTop: [Panel.Adjustments, Panel.Crop, Panel.Masks, Panel.Ai, Panel.Presets],
+    rightTop: [Panel.Adjustments, Panel.Crop, Panel.Masks, Panel.Ai, Panel.Prism, Panel.Presets],
     rightBottom: [],
   },
   activePanels: {
