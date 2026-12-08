@@ -25,6 +25,25 @@ sessions it follows the currently displayed, processed frame, including animated
 looks and Effect Studio when available. This scope never changes the chosen
 palette automatically. Grayscale frames may have no dominant hue to match.
 
+## Video keyframes
+
+Select a clip or adjustment layer in a video project. Strength, Pull Width,
+Neutral Protection, palette rotation and each node's saturation use the native
+keyframe diamonds, easing and recording mode. In Custom, each node's hue can also
+be keyed independently. Palette rotation keys the anchor and all hue nodes as one
+group, keeping a linked palette together. Rule and node count remain static.
+
+The wheel follows evaluated node hues during playback. Numeric node-array paths
+are supported in both frontend preview and native video preview/export, including
+mask adjustments. Video keeps the width slider's full 0.25–4 domain so animating
+node positions cannot clip the width control's range.
+
+Opening the visible wheel in an existing paused project explicitly refreshes the
+program frame. During playback it joins the existing scope stream without
+restarting playback. A video-only refresh icon can retry the connection after an
+interruption; normal updates do not require it. Subscription tokens do not depend
+on a secure-context-only browser UUID API.
+
 ## Processing and performance
 
 - Global and mask settings use the same component and nondestructive metadata.
@@ -48,7 +67,9 @@ palette automatically. Grayscale frames may have no dominant hue to match.
   panels or hiding the window removes the subscription; photo sampling follows
   the same visibility gate.
 - Video reuses the existing scope readback on the analytics worker, with at most
-  4,096 sampled pixels and five updates per second. It adds no GPU readback,
+  4,096 sampled pixels per existing scope frame. Video playback scopes run every
+  200 ms (about five updates per second); the Harmonizer adds no second throttle
+  that could discard alternate updates. It adds no GPU readback,
   decoder, frame cache or disk writes. Only the current 72-bin result is sent;
   changing clips cannot add entries to the photo LRU. Opening the wheel while
   paused requests one normal preview refresh to obtain the current scope.
@@ -69,6 +90,7 @@ post-adjustment analysis for still photos are outside this feature's scope.
 ## Validation
 
 ```bash
+node scripts/test-color-harmonizer-video.mjs
 npm run typecheck
 npm run build
 npm run i18n:runtime-check
@@ -90,14 +112,17 @@ shader check also compiles the Harmonizer specialization for all output formats.
 
 The photographer tested the v1.7.0 integration on Ubuntu 26.04 with Intel Iris Xe
 and confirmed that the Harmonizer workflow and responsiveness work well with
-Furka. The PR now incorporates upstream `main` through `38903c1`; the human test
-described above predates this integration. Further review of RAW
+Furka. The prepared branch now incorporates the official `v1.7.3` release at
+`b47d0f1746b083425a65eb2b234e0bdf65356bd5`; the earlier human test predates
+this integration and the video/keyframe changes. Further review of RAW
 color accuracy, mask/history/export parity and other GPU backends is welcome;
 automated checks do not replace that coverage.
 
 Suggested review: neutral identity, all presets, independent Custom nodes,
 0°/360° wraparound, per-node saturation, masked edits, undo/redo, image switching,
-source histogram loading, sidecar reload and 8/16-bit exports.
+source histogram loading, sidecar reload and 8/16-bit exports. Video regression
+coverage includes opening an existing paused project, per-node hue/saturation
+recording, mask identity, save/reload and native preview/export interpolation.
 
 ## Attribution
 

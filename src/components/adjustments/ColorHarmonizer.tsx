@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { PointerEvent as ReactPointerEvent } from 'react';
+import type { PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { Channel, invoke } from '@tauri-apps/api/core';
-import { Link2, Link2Off, RotateCcw, Sparkles, ChevronDown } from 'lucide-react';
+import { Link2, Link2Off, RotateCcw, RefreshCw, Sparkles, ChevronDown } from 'lucide-react';
 import HarmonyRulePicker from './HarmonyRulePicker';
 import Slider from '../ui/Slider';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,9 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { Invokes } from '../../types/invokes';
 import { useVideoStore } from '../../store/useVideoStore';
 import { useVisibleElement } from '../../hooks/useVisibleElement';
+import { SliderKeyframeContext, useSliderKeyframe, useLiveValues } from '../../context/SliderKeyframeContext';
+import { isProgramView, requestProgramFrame } from '../../store/videoView';
+import { connectColorHarmonyVideo, refreshColorHarmonyVideo } from '../../utils/colorHarmonyVideo';
 
 type Props = {
   adjustments: Adjustments;
@@ -103,6 +106,8 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
   const harmony: ColorHarmonySettings = adjustments.colorHarmony ?? DEFAULT_COLOR_HARMONY;
   const selectedPath = useEditorStore((state) => state.selectedImage?.path);
   const videoPath = useVideoStore((state) => state.session?.path);
+  const playing = useVideoStore((state) => state.isPlaying);
+  const previousPlaying = useRef(playing);
   const wheelRef = useRef<SVGSVGElement | null>(null);
   const visible = useVisibleElement(wheelRef, isOpen);
   const dragRef = useRef<{ index: number | 'rotate'; pointer: number } | null>(null);
@@ -111,6 +116,13 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
   const [showSaturation, setShowSaturation] = useState(false);
   const [histogram, setHistogram] = useState<number[]>([]);
   const [sampling, setSampling] = useState(false);
+  const [videoRefresh, setVideoRefresh] = useState(0);
+
+  useEffect(() => {
+    const paused = previousPlaying.current && !playing;
+    previousPlaying.current = playing;
+    if (paused && visible && videoPath && histogram.length === 0) setVideoRefresh((value) => value + 1);
+  }, [playing, visible, videoPath, histogram.length]);
 
   useEffect(() => {
     if (!selectedPath || !visible || videoPath) {
@@ -160,7 +172,6 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
   useEffect(() => {
     if (!visible || !videoPath) return;
     let cancelled = false;
-    const subscriptionId = crypto.randomUUID();
     const channel = new Channel<number[]>();
     channel.onmessage = (bins) => {
       if (cancelled || bins.length !== 72 || bins.some((bin) => !Number.isFinite(bin) || bin < 0)) return;
@@ -169,29 +180,32 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
     };
     setHistogram([]);
     setSampling(true);
-    const subscription = invoke(Invokes.SubscribeColorHarmonyVideoHistogram, {
-      subscriptionId,
-      paths: [...new Set([videoPath, selectedPath].filter((path): path is string => !!path))],
-      channel,
-    }).then(() => {
-      // Playback already sends scopes. Refresh once when revealing a paused frame.
-      if (!cancelled && !useVideoStore.getState().isPlaying) {
-        useEditorStore.getState().setEditor((state) => ({ displayRevision: state.displayRevision + 1 }));
-      }
-    });
-    void subscription.catch((error) => {
-      if (!cancelled) {
+    const disconnect = connectColorHarmonyVideo({
+      subscribe: (subscriptionId) =>
+        invoke(Invokes.SubscribeColorHarmonyVideoHistogram, {
+          subscriptionId,
+          paths: [...new Set([videoPath, selectedPath].filter((path): path is string => !!path))],
+          channel,
+        }),
+      unsubscribe: (subscriptionId) => invoke(Invokes.UnsubscribeColorHarmonyVideoHistogram, { subscriptionId }),
+      refresh: () =>
+        refreshColorHarmonyVideo({
+          playing: useVideoStore.getState().isPlaying,
+          program: isProgramView(),
+          programFrame: requestProgramFrame,
+          clipFrame: () =>
+            useEditorStore.getState().setEditor((state) => ({ displayRevision: state.displayRevision + 1 })),
+        }),
+      onError: (error) => {
         console.warn('Color harmony video histogram unavailable:', error);
-        setSampling(false);
-      }
+        if (!cancelled) setSampling(false);
+      },
     });
     return () => {
       cancelled = true;
-      void subscription
-        .then(() => invoke(Invokes.UnsubscribeColorHarmonyVideoHistogram, { subscriptionId }))
-        .catch(console.error);
+      disconnect();
     };
-  }, [visible, videoPath, selectedPath]);
+  }, [visible, videoPath, selectedPath, videoRefresh]);
 
   const update = useCallback(
     (change: (current: ColorHarmonySettings) => ColorHarmonySettings) => {
@@ -263,16 +277,6 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
     [onDragStateChange],
   );
 
-  const bars = useMemo(
-    () =>
-      Array.from({ length: 72 }, (_, i) => {
-        const hue = i * 5;
-        const magnitude = histogram[i] ?? 0;
-        return { hue, d: wedge(hue - 2.35, hue + 2.35, 59, 63 + magnitude * 30) };
-      }),
-    [histogram],
-  );
-
   const matchDominant = () => {
     if (histogram.length !== 72) return;
     update((current) => {
@@ -317,116 +321,33 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
       </div>
 
       <div className="relative mx-auto w-full max-w-[270px]">
-        <svg
-          ref={wheelRef}
-          viewBox={`0 0 ${WHEEL} ${WHEEL}`}
-          role="group"
-          aria-label={t('adjustments.colorHarmonizer.wheel')}
-          className="w-full h-auto overflow-visible touch-none"
-          onPointerMove={updateDrag}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-        >
-          <circle
-            cx={CENTER}
-            cy={CENTER}
-            r={108}
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity={0.09}
-            strokeWidth={1}
-          />
-          {Array.from({ length: 72 }, (_, i) => (
-            <path
-              key={`spectrum-${i}`}
-              d={wedge(i * 5 - 2.6, i * 5 + 2.6, 97, 104)}
-              fill={hueColor(i * 5)}
-              opacity={0.9}
-            />
-          ))}
-          {bars.map(({ hue, d }) => (
-            <path key={`hist-${hue}`} d={d} fill={hueColor(hue)} opacity={histogram.length ? 0.75 : 0.12} />
-          ))}
-          {harmony.nodes.map((hue, i) => {
-            // Legacy widths must not create a full-circle SVG arc.
-            const spread = Math.min(175, Math.max(5, (harmony.width * 90) / count));
-            return (
-              <path
-                key={`zone-${i}`}
-                d={wedge(hue - spread, hue + spread, 28, 55)}
-                fill={hueColor(hue)}
-                fillOpacity={0.23}
-                stroke={hueColor(hue)}
-                strokeOpacity={0.65}
-                strokeWidth={0.8}
-              />
-            );
-          })}
-          <circle
-            cx={CENTER}
-            cy={CENTER}
-            r={27}
-            fill="currentColor"
-            fillOpacity={0.035}
-            onPointerDown={(e) => startDrag(e, 'rotate')}
-            className="cursor-grab"
-          />
-          <text
-            x={CENTER}
-            y={CENTER - 3}
-            textAnchor="middle"
-            fontSize={10}
-            fill="currentColor"
-            opacity={0.65}
-            pointerEvents="none"
-          >
-            {harmony.rule === 'custom'
-              ? t('adjustments.colorHarmonizer.free')
-              : t('adjustments.colorHarmonizer.rotate')}
-          </text>
-          <text
-            x={CENTER}
-            y={CENTER + 10}
-            textAnchor="middle"
-            fontSize={10}
-            fill="currentColor"
-            opacity={0.7}
-            pointerEvents="none"
-          >
-            {count} {t('adjustments.colorHarmonizer.nodes')}
-          </text>
-          {harmony.nodes.map((hue, i) => {
-            const [cx, cy] = point(hue, 82);
-            return (
-              <g key={`node-${i}`} onPointerDown={(e) => startDrag(e, i)} className="cursor-grab">
-                <circle cx={cx} cy={cy} r={15} fill="transparent" />
-                <circle
-                  cx={cx}
-                  cy={cy}
-                  r={9}
-                  fill={hueColor(hue)}
-                  stroke="white"
-                  strokeWidth={2}
-                  style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.38))' }}
-                />
-                <text
-                  x={cx}
-                  y={cy + 3.5}
-                  textAnchor="middle"
-                  fontSize={9}
-                  fontWeight={700}
-                  pointerEvents="none"
-                  fill="black"
-                >
-                  {i + 1}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
+        <HarmonyWheel
+          harmony={harmony}
+          histogram={histogram}
+          wheelRef={wheelRef}
+          visible={visible}
+          startDrag={startDrag}
+          updateDrag={updateDrag}
+          endDrag={endDrag}
+        />
         <div className="mt-1 flex justify-between gap-1 text-xs text-text-secondary">
-          <span>
-            {sampling ? t('adjustments.colorHarmonizer.sampling') : t('adjustments.colorHarmonizer.histogram')}
+          <span className="flex items-center gap-1">
+            {sampling
+              ? t('adjustments.colorHarmonizer.sampling')
+              : videoPath
+                ? t('adjustments.colorHarmonizer.liveHistogram')
+                : t('adjustments.colorHarmonizer.histogram')}
+            {videoPath && (
+              <button
+                type="button"
+                className="shrink-0 rounded p-1 hover:bg-surface hover:text-text-primary"
+                aria-label={t('adjustments.colorHarmonizer.refreshSpectrum')}
+                data-tooltip={t('adjustments.colorHarmonizer.refreshSpectrum')}
+                onClick={() => setVideoRefresh((value) => value + 1)}
+              >
+                <RefreshCw size={12} />
+              </button>
+            )}
           </span>
           <button
             type="button"
@@ -468,7 +389,30 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
       )}
 
       <div className="flex flex-col border-t border-border pt-3">
+        <HarmonyRotation
+          harmony={harmony}
+          onRotate={(angle) => update((current) => rotateHarmony(current, angle))}
+          onDragStateChange={onDragStateChange}
+        />
+        {harmony.rule === 'custom' &&
+          harmony.nodes.map((hue, index) => (
+            <Slider
+              key={`node-hue-${index}`}
+              resetKey={`colorHarmony.nodes.${index}`}
+              label={`${t('adjustments.color.hue')} ${t('adjustments.colorHarmonizer.node')} ${index + 1}`}
+              min={0}
+              max={360}
+              step={1}
+              suffix="°"
+              defaultValue={DEFAULT_COLOR_HARMONY.nodes[index] ?? 0}
+              value={hue}
+              onChange={(event) => update((current) => moveHarmonyNode(current, index, Number(event.target.value)))}
+              onDragStateChange={onDragStateChange}
+            />
+          ))}
         <Slider
+          resetKey="colorHarmony.strength"
+          liveScale={100}
           label={t('adjustments.colorHarmonizer.strength')}
           value={Math.round(harmony.strength * 100)}
           min={0}
@@ -480,16 +424,19 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
           onDragStateChange={onDragStateChange}
         />
         <Slider
+          resetKey="colorHarmony.width"
           label={t('adjustments.colorHarmonizer.width')}
           value={harmony.width}
           min={0.25}
-          max={widthMax}
+          max={videoPath ? 4 : Math.max(widthMax, harmony.width)}
           step={0.05}
           defaultValue={1}
           onChange={(event) => update((v) => ({ ...v, width: Number(event.target.value) }))}
           onDragStateChange={onDragStateChange}
         />
         <Slider
+          resetKey="colorHarmony.neutralProtection"
+          liveScale={100}
           label={t('adjustments.colorHarmonizer.neutral')}
           value={Math.round(harmony.neutralProtection * 100)}
           min={0}
@@ -519,6 +466,8 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
                 <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: hueColor(hue) }} />
                 <div className="grow">
                   <Slider
+                    resetKey={`colorHarmony.nodeSaturation.${index}`}
+                    liveScale={100}
                     label={`${t('adjustments.colorHarmonizer.node')} ${index + 1}`}
                     min={0}
                     max={200}
@@ -556,5 +505,184 @@ export default function ColorHarmonizer({ adjustments, setAdjustments, onDragSta
         <RotateCcw size={13} /> {t('adjustments.colorHarmonizer.reset')}
       </button>
     </div>
+  );
+}
+
+function HarmonyRotation({
+  harmony,
+  onRotate,
+  onDragStateChange,
+}: {
+  harmony: ColorHarmonySettings;
+  onRotate(angle: number): void;
+  onDragStateChange?: (dragging: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const keyframes = useSliderKeyframe();
+  const count = harmony.nodes.length;
+  const grouped = useMemo(
+    () =>
+      keyframes
+        ? {
+            ...keyframes,
+            render: () =>
+              keyframes.render([
+                'colorHarmony.anchor',
+                ...Array.from({ length: count }, (_, index) => `colorHarmony.nodes.${index}`),
+              ]),
+          }
+        : null,
+    [keyframes, count],
+  );
+  return (
+    <SliderKeyframeContext.Provider value={grouped}>
+      <Slider
+        resetKey="colorHarmony.anchor"
+        label={t('adjustments.colorHarmonizer.rotation')}
+        value={harmony.anchor}
+        defaultValue={DEFAULT_COLOR_HARMONY.anchor}
+        min={0}
+        max={360}
+        step={1}
+        suffix="°"
+        onChange={(event) => onRotate(Number(event.target.value))}
+        onDragStateChange={onDragStateChange}
+      />
+    </SliderKeyframeContext.Provider>
+  );
+}
+
+function HarmonyWheel({
+  harmony: stored,
+  histogram,
+  wheelRef,
+  visible,
+  startDrag,
+  updateDrag,
+  endDrag,
+}: {
+  harmony: ColorHarmonySettings;
+  histogram: number[];
+  wheelRef: RefObject<SVGSVGElement | null>;
+  visible: boolean;
+  startDrag(event: ReactPointerEvent<SVGElement>, index: number | 'rotate'): void;
+  updateDrag(event: ReactPointerEvent<SVGSVGElement>): void;
+  endDrag(event: ReactPointerEvent<SVGSVGElement>): void;
+}) {
+  const { t } = useTranslation();
+  const dragging = useEditorStore((state) => state.isSliderDragging);
+  const live = useLiveValues(
+    visible ? ['colorHarmony.width', ...stored.nodes.map((_, index) => `colorHarmony.nodes.${index}`)] : null,
+    dragging,
+  );
+  const harmony = {
+    ...stored,
+    width: live[0] ?? stored.width,
+    nodes: stored.nodes.map((hue, index) => live[index + 1] ?? hue),
+  };
+  const count = harmony.nodes.length;
+  const bars = useMemo(
+    () =>
+      Array.from({ length: 72 }, (_, i) => {
+        const hue = i * 5;
+        const magnitude = histogram[i] ?? 0;
+        return { hue, d: wedge(hue - 2.35, hue + 2.35, 59, 63 + magnitude * 30) };
+      }),
+    [histogram],
+  );
+
+  return (
+    <svg
+      ref={wheelRef}
+      viewBox={`0 0 ${WHEEL} ${WHEEL}`}
+      role="group"
+      aria-label={t('adjustments.colorHarmonizer.wheel')}
+      className="w-full h-auto overflow-visible touch-none"
+      onPointerMove={updateDrag}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+    >
+      <circle cx={CENTER} cy={CENTER} r={108} fill="none" stroke="currentColor" strokeOpacity={0.09} strokeWidth={1} />
+      {Array.from({ length: 72 }, (_, i) => (
+        <path key={`spectrum-${i}`} d={wedge(i * 5 - 2.6, i * 5 + 2.6, 97, 104)} fill={hueColor(i * 5)} opacity={0.9} />
+      ))}
+      {bars.map(({ hue, d }) => (
+        <path key={`hist-${hue}`} d={d} fill={hueColor(hue)} opacity={histogram.length ? 0.75 : 0.12} />
+      ))}
+      {harmony.nodes.map((hue, i) => {
+        // Legacy widths must not create a full-circle SVG arc.
+        const spread = Math.min(175, Math.max(5, (harmony.width * 90) / count));
+        return (
+          <path
+            key={`zone-${i}`}
+            d={wedge(hue - spread, hue + spread, 28, 55)}
+            fill={hueColor(hue)}
+            fillOpacity={0.23}
+            stroke={hueColor(hue)}
+            strokeOpacity={0.65}
+            strokeWidth={0.8}
+          />
+        );
+      })}
+      <circle
+        cx={CENTER}
+        cy={CENTER}
+        r={27}
+        fill="currentColor"
+        fillOpacity={0.035}
+        onPointerDown={(e) => startDrag(e, 'rotate')}
+        className="cursor-grab"
+      />
+      <text
+        x={CENTER}
+        y={CENTER - 3}
+        textAnchor="middle"
+        fontSize={10}
+        fill="currentColor"
+        opacity={0.65}
+        pointerEvents="none"
+      >
+        {harmony.rule === 'custom' ? t('adjustments.colorHarmonizer.free') : t('adjustments.colorHarmonizer.rotate')}
+      </text>
+      <text
+        x={CENTER}
+        y={CENTER + 10}
+        textAnchor="middle"
+        fontSize={10}
+        fill="currentColor"
+        opacity={0.7}
+        pointerEvents="none"
+      >
+        {count} {t('adjustments.colorHarmonizer.nodes')}
+      </text>
+      {harmony.nodes.map((hue, i) => {
+        const [cx, cy] = point(hue, 82);
+        return (
+          <g key={`node-${i}`} onPointerDown={(e) => startDrag(e, i)} className="cursor-grab">
+            <circle cx={cx} cy={cy} r={15} fill="transparent" />
+            <circle
+              cx={cx}
+              cy={cy}
+              r={9}
+              fill={hueColor(hue)}
+              stroke="white"
+              strokeWidth={2}
+              style={{ filter: 'drop-shadow(0 1px 3px rgba(0,0,0,0.38))' }}
+            />
+            <text
+              x={cx}
+              y={cy + 3.5}
+              textAnchor="middle"
+              fontSize={9}
+              fontWeight={700}
+              pointerEvents="none"
+              fill="black"
+            >
+              {i + 1}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }

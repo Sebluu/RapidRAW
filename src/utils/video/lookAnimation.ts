@@ -9,6 +9,9 @@ type LookChannels = Record<string, Array<Keyframe>>;
 const ANIMATION_KEY = 'animation';
 const DISCRETE_KEYS = new Set(['orientationSteps', 'aspectRatio', 'lutSize', 'version']);
 const ID_PREFIX = '#';
+const HARMONY_NODE_ARRAY = /(?:^|\.)colorHarmony\.(nodes|nodeSaturation)$/;
+const HARMONY_INDEX = /^(0|[1-3])$/;
+const HARMONY_NODE_CHANNEL = /(?:^|\.)colorHarmony\.(nodes|nodeSaturation)\.[0-3]$/;
 
 export const channelsOf = (look: Adjustments): LookChannels => (look[ANIMATION_KEY] as LookChannels | undefined) ?? {};
 
@@ -25,9 +28,11 @@ export const numericLeaves = (value: unknown, prefix = '', leaves = new Map<stri
   if (typeof value === 'number' && Number.isFinite(value) && prefix) {
     leaves.set(prefix, value);
   } else if (Array.isArray(value)) {
-    value.forEach((entry) => {
+    value.forEach((entry, index) => {
       if (isRecord(entry) && typeof entry.id === 'string') {
         numericLeaves(entry, `${prefix}.${ID_PREFIX}${entry.id}`, leaves);
+      } else if (HARMONY_NODE_ARRAY.test(prefix) && index < 4) {
+        numericLeaves(entry, `${prefix}.${index}`, leaves);
       }
     });
   } else if (isRecord(value)) {
@@ -46,6 +51,10 @@ const withPath = (node: unknown, segments: Array<string>, value: number): unknow
     const id = segment.slice(ID_PREFIX.length);
     return node.map((entry) => (isRecord(entry) && entry.id === id ? withPath(entry, rest, value) : entry));
   }
+  if (Array.isArray(node) && rest.length === 0 && HARMONY_INDEX.test(segment)) {
+    const index = Number(segment);
+    return index < node.length ? node.map((entry, i) => (i === index ? value : entry)) : node;
+  }
   if (!isRecord(node) || !(segment in node)) return node;
   return { ...node, [segment]: withPath(node[segment], rest, value) };
 };
@@ -63,11 +72,13 @@ const atPath = (node: unknown, segments: Array<string>): unknown => {
       rest,
     );
   }
+  if (Array.isArray(node) && rest.length === 0 && HARMONY_INDEX.test(segment)) return node[Number(segment)];
   return isRecord(node) && segment in node ? atPath(node[segment], rest) : undefined;
 };
 
 export const lookValueAt = (look: Adjustments, path: string) => {
   const segments = path.split('.');
+  if (/^\d+$/.test(segments.at(-1) ?? '') && !HARMONY_NODE_CHANNEL.test(path)) return undefined;
   if (segments.some((segment) => segment === ANIMATION_KEY || DISCRETE_KEYS.has(segment))) return undefined;
   const value = atPath(look, segments);
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
